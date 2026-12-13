@@ -8,6 +8,17 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **Drag a row onto a folder in the other pane.** The mouse version of F6: press on a row,
+  drag it, and drop it on a folder row in the second pane to move it there. What moves is
+  whatever is picked when the drag starts, so Ctrl with a click picks several and drags them
+  together, and a drop goes through the same `Transfers.To` and the same journal as a paste.
+  The drag starts from the window rather than the row because the list is rebuilt on the
+  press that picks the row, which is also the press that starts the drag. Proven in the
+  running app on Linux: `b.bin` dragged from /tmp/demo9/src onto `dest` in the second pane,
+  the log reads `move: 1 of 1 items into /tmp/demo9/dest, 120000 bytes` followed by
+  `drag of 1 item(s) ended with Move`, and the status line reads "Moved 1 item (117.2 KB)
+  into dest." 180 tests pass.
+
 - **Two panes side by side.** A second folder beside the list, with its own rows, its own
   sort and its own picks, so a move or a copy does not need a walk: pick rows on one side,
   press F6 to move them or F7 to copy them into the folder the other side is showing. Click

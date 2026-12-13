@@ -36,6 +36,9 @@ public sealed class SidePane
     /// <summary>This pane is the one the keys act on now.</summary>
     public Action Activated { get; set; } = () => { };
 
+    /// <summary>Rows were dropped on a folder here: the folder, and the paths dropped.</summary>
+    public Action<string, List<string>> DropInto { get; set; } = (_, _) => { };
+
     public SidePane(string folder)
     {
         Folder = folder;
@@ -237,6 +240,25 @@ public sealed class SidePane
         };
     }
 
+    /// <summary>A folder row here takes rows dragged from the other pane and moves them in.</summary>
+    private void AcceptDrop(Control row, string folder)
+    {
+        DragDrop.SetAllowDrop(row, true);
+        row.AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            if (!e.Data.Contains(MainWindow.DragFormatName)) return;
+            e.DragEffects = DragDropEffects.Move;
+            e.Handled = true;
+        });
+        row.AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            if (e.Data.Get(MainWindow.DragFormatName) is not string text) return;
+            var paths = text.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+            e.Handled = true;
+            DropInto(folder, paths);
+        });
+    }
+
     private Control RowFor(Node c, double total)
     {
         bool selected = Picked.Contains(c.Path);
@@ -246,6 +268,7 @@ public sealed class SidePane
         var when = c.Modified?.LocalDateTime.ToString("yyyy-MM-dd HH:mm") ?? "—";
         var row = MainWindow.Row(new[] { c.Name, size, c.BytesKnown ? share.ToString("0.0") + "%" : "—", items, when }, selected: selected,
             spoken: $"{c.Name}, {size}, {items} {(c.IsFile ? "" : (c.ItemCount == 1 ? "item" : "items"))}, modified {when}{(selected ? ", picked" : "")}");
+        if (!c.IsFile) AcceptDrop(row, c.Path);
         row.PointerPressed += (_, e) =>
         {
             Activated();
