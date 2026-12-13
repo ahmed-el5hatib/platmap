@@ -24,6 +24,9 @@ public sealed class Settings
 
     public string LogLevel { get; set; } = "info";
 
+    /// <summary>False until the first-run note has been read and dismissed.</summary>
+    public bool FirstRunDone { get; set; }
+
     [JsonIgnore]
     public string? LoadWarning { get; private set; }
 
