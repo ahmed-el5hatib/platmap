@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-13
+
+Native desktop build. The interface is an Avalonia window, not a browser page: no
+localhost server, no browser. Shipped as a Windows installer (Start menu shortcut,
+Add or Remove Programs entry, uninstaller), as a folder zip, and as one portable
+executable.
+
+Supersedes 0.1.0, which opened the interface in a browser and is not the app.
+
 ## [0.1.0] - 2026-12-13
 
 First downloadable Windows build: unzip, double click `platmap.exe`, and the real
