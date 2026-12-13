@@ -8,6 +8,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **Go to a path.** Ctrl+L opens a one-line box holding the folder you are in; type a
+  path, press Enter. A folder inside the drive being read is opened where it stands; a
+  path outside it becomes the new folder and the disk is read from there; a path to a
+  file opens the folder that holds it with that file selected. A path that does not
+  exist is one sentence and nothing changes.
 - **Rename and make a folder.** F2 renames the row you have picked, in the folder view,
   the map or a search result, with the extension left out of the selection. Ctrl+Shift+N
   makes a folder in the folder you are in. Both go through the same journal as a move:
