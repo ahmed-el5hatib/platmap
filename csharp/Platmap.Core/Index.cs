@@ -31,6 +31,9 @@ public sealed class FileIndex
     private long[] _modified = Array.Empty<long>();
 
     public int Count => _paths.Length;
+
+    /// <summary>When this index was built. Shown to the user, so they know how fresh it is.</summary>
+    public DateTimeOffset BuiltAt { get; private set; } = DateTimeOffset.UtcNow;
     public long TotalBytes { get; private set; }
     public string Root { get; private set; } = "";
 
@@ -63,6 +66,7 @@ public sealed class FileIndex
         }
         index.TotalBytes = total;
         index.BuildSeconds = (DateTime.UtcNow - started).TotalSeconds;
+        index.BuiltAt = DateTimeOffset.UtcNow;
         index.EnsureTokenIndex();
         return index;
     }
@@ -286,7 +290,8 @@ public sealed class FileIndex
     {
         using var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20);
         using var w = new BinaryWriter(fs, Encoding.UTF8, leaveOpen: false);
-        w.Write(3);                 // format version
+        w.Write(4);                 // format version
+        w.Write(BuiltAt.UtcTicks);
         EnsureTokenIndex();
         w.Write(_tokenList.Length);
         for (int t = 0; t < _tokenList.Length; t++)
@@ -312,10 +317,12 @@ public sealed class FileIndex
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20);
         using var r = new BinaryReader(fs, Encoding.UTF8, leaveOpen: false);
         var version = r.ReadInt32();
-        if (version != 2 && version != 3) throw new InvalidDataException("unsupported index format: " + version);
+        if (version is not (2 or 3 or 4)) throw new InvalidDataException("unsupported index format: " + version);
+        DateTimeOffset builtAt = DateTimeOffset.UtcNow;
+        if (version == 4) builtAt = new DateTimeOffset(r.ReadInt64(), TimeSpan.Zero);
         string[]? tokens = null;
         int[][]? tokenFiles = null;
-        if (version == 3)
+        if (version >= 3)
         {
             int tokenCount = r.ReadInt32();
             tokens = new string[tokenCount];
@@ -351,7 +358,8 @@ public sealed class FileIndex
             index._bytes[i] = r.ReadInt64();
             index._modified[i] = r.ReadInt64();
         }
-        if (version == 3 && tokens is not null && tokenFiles is not null)
+        index.BuiltAt = builtAt;
+        if (version >= 3 && tokens is not null && tokenFiles is not null)
         {
             index._tokenList = tokens;
             index._tokenFiles = tokenFiles;
@@ -359,5 +367,56 @@ public sealed class FileIndex
         }
         else index.EnsureTokenIndex();
         return index;
+    }
+}
+
+/// <summary>
+/// Where an index lives between runs, so opening the app does not mean reading the
+/// whole drive again. One file per folder that was indexed, in the app's own folder.
+/// </summary>
+public static class IndexStore
+{
+    public static string Folder => Path.Combine(Settings.Folder, "index");
+
+    public static string PathFor(string root)
+    {
+        var normal = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (normal.Length == 0) normal = root;
+        var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(normal.ToLowerInvariant()));
+        return Path.Combine(Folder, Convert.ToHexString(bytes)[..16].ToLowerInvariant() + ".idx");
+    }
+
+    /// <summary>Loads a saved index, or returns null. A missing or damaged file is not an error.</summary>
+    public static FileIndex? TryLoad(string root)
+    {
+        var path = PathFor(root);
+        try
+        {
+            if (!File.Exists(path)) return null;
+            var index = FileIndex.Load(path);
+            if (!string.Equals(index.Root.TrimEnd(Path.DirectorySeparatorChar), root.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                return null;
+            return index;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Writes to a temporary file and moves it into place: a crash mid-save leaves the old index intact.</summary>
+    public static long Save(FileIndex index)
+    {
+        var path = PathFor(index.Root);
+        Directory.CreateDirectory(Folder);
+        var temp = path + ".tmp";
+        index.Save(temp);
+        File.Move(temp, path, overwrite: true);
+        return new FileInfo(path).Length;
+    }
+
+    public static void Forget(string root)
+    {
+        try { File.Delete(PathFor(root)); } catch { }
     }
 }
