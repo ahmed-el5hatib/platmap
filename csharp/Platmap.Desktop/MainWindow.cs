@@ -170,6 +170,7 @@ public sealed class MainWindow : Window
                               (scan.Denied.Count > 0 ? $"\n{scan.Denied.Count} folders unreadable" : "\nNo unreadable folders");
                 _status.Text = $"Real scan of {_root}: every size here came from reading the disk just now";
                 Program.Log.Info($"scan {_root}: {scan.FileCount} files, {scan.Root.Bytes} bytes, {scan.Seconds:0.00} s, {scan.Denied.Count} folders unreadable");
+                foreach (var denied in scan.Denied) Program.Log.Warn("could not read " + denied);
                 var scanned = scan;
                 Task.Run(() =>
                 {
@@ -588,8 +589,110 @@ public sealed class MainWindow : Window
         host.SizeChanged += (_, _) => DrawMap(canvas);
         host.AttachedToVisualTree += (_, _) => DrawMap(canvas);
         _content.Children.Clear();
-        _content.Children.Add(host);
+
+        var notices = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 0, 10) };
+        if (!Program.Settings.FirstRunDone) notices.Children.Add(FirstRunCard());
+        if (_scan is { Denied.Count: > 0 }) notices.Children.Add(DeniedCard(_scan.Denied));
+        if (notices.Children.Count == 0)
+        {
+            _content.Children.Add(host);
+        }
+        else
+        {
+            var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+            Grid.SetRow(notices, 0);
+            grid.Children.Add(notices);
+            Grid.SetRow(host, 1);
+            grid.Children.Add(host);
+            _content.Children.Add(grid);
+        }
         Dispatcher.UIThread.Post(() => DrawMap(canvas), DispatcherPriority.Loaded);
+    }
+
+    private Control FirstRunCard()
+    {
+        var card = new Border
+        {
+            Background = Solid("#f2f7fd"),
+            BorderBrush = Solid("#c9dbf5"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(18, 14),
+        };
+        var text = new StackPanel
+        {
+            Spacing = 4,
+            Children =
+            {
+                new TextBlock { Text = "Platmap reads a drive and shows you where the space went", FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = TextBrush },
+                new TextBlock
+                {
+                    Text = "Nothing here deletes a file. Cleanup moves files into a bin inside the folder, every move is written down before it happens, and Restore puts a file back where it came from. Search finds any file on the drive: press Ctrl+F, or pick Search on the left.",
+                    FontSize = 12.5,
+                    Foreground = Dim,
+                    TextWrapping = TextWrapping.Wrap,
+                    MaxWidth = 900,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                },
+                new TextBlock
+                {
+                    Text = "Settings and the log live in " + Settings.Folder,
+                    FontSize = 11.5,
+                    Foreground = Dim2,
+                    TextWrapping = TextWrapping.Wrap,
+                },
+            },
+        };
+        var gotIt = new Button
+        {
+            Content = "Got it",
+            Background = Accent,
+            Foreground = Brushes.White,
+            Padding = new Thickness(14, 6),
+            CornerRadius = new CornerRadius(7),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        gotIt.Click += (_, _) =>
+        {
+            Program.Settings.FirstRunDone = true;
+            Program.Settings.Save();
+            Program.Log.Info("first-run note dismissed");
+            ShowMap();
+        };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        grid.Children.Add(text);
+        Grid.SetColumn(gotIt, 1);
+        gotIt.Margin = new Thickness(16, 0, 0, 0);
+        grid.Children.Add(gotIt);
+        card.Child = grid;
+        return card;
+    }
+
+    private Control DeniedCard(IReadOnlyList<string> denied)
+    {
+        var shown = denied.Take(3).ToList();
+        var card = new Border
+        {
+            Background = Solid("#fdf3f2"),
+            BorderBrush = Solid("#f0cdc9"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(18, 12),
+        };
+        var stack = new StackPanel { Spacing = 3 };
+        stack.Children.Add(new TextBlock
+        {
+            Text = denied.Count + (denied.Count == 1 ? " folder could not be read" : " folders could not be read") + ", so its size is missing from this map",
+            FontSize = 13,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = TextBrush,
+        });
+        foreach (var path in shown)
+            stack.Children.Add(new TextBlock { Text = path, FontSize = 11.5, Foreground = Dim, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (denied.Count > shown.Count)
+            stack.Children.Add(new TextBlock { Text = "and " + (denied.Count - shown.Count) + " more, listed in the log", FontSize = 11.5, Foreground = Dim2 });
+        card.Child = stack;
+        return card;
     }
 
     private void DrawMap(Canvas canvas)
