@@ -67,6 +67,54 @@ try
             return 0;
         }
 
+        case "index":
+        {
+            var outPath = args.Length > 2 ? args[2] : Path.Combine(Path.GetTempPath(), "platmap.idx");
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var scan = Walker.Scan(root, new ScanOptions { CollectFiles = true });
+            var built = FileIndex.Build(scan);
+            built.Save(outPath);
+            sw.Stop();
+            var stats = built.Stats;
+            var file = new FileInfo(outPath);
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                root,
+                files = stats.Files,
+                bytes = stats.Bytes,
+                scanSeconds = Math.Round(scan.Seconds, 2),
+                indexSeconds = Math.Round(stats.BuildSeconds, 2),
+                totalSeconds = Math.Round(sw.Elapsed.TotalSeconds, 2),
+                filesPerSecond = Math.Round(stats.FilesPerSecond, 0),
+                indexFile = outPath,
+                indexBytes = file.Exists ? file.Length : 0,
+            }, json));
+            return 0;
+        }
+
+        case "search":
+        {
+            var idxPath = args.Length > 1 ? args[1] : throw new ArgumentException("search needs an index file");
+            var query = args.Length > 2 ? args[2] : "";
+            var limit = args.Length > 3 ? int.Parse(args[3]) : 20;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var index = FileIndex.Load(idxPath);
+            var loadMs = sw.Elapsed.TotalMilliseconds;
+            sw.Restart();
+            var hits = index.Search(query, limit);
+            sw.Stop();
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                query,
+                files = index.Count,
+                loadMs = Math.Round(loadMs, 1),
+                searchMs = Math.Round(sw.Elapsed.TotalMilliseconds, 2),
+                hits = hits.Count,
+                results = hits.Select(h => new { path = h.Path, bytes = h.Bytes, score = h.Score, why = h.Why }),
+            }, json));
+            return 0;
+        }
+
         case "bin":
         {
             var bin = new Bin(root);
