@@ -116,6 +116,54 @@ try
             return 0;
         }
 
+        case "settings":
+        {
+            var settings = Settings.Load();
+            var action = args.Length > 1 ? args[1] : "show";
+            if (action == "show")
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    path = Settings.DefaultPath,
+                    startFolder = settings.StartFolder,
+                    protectedPaths = settings.Protected,
+                    excluded = settings.Excluded,
+                    searchResults = settings.SearchResults,
+                    logLevel = settings.LogLevel,
+                    warning = settings.LoadWarning,
+                }, json));
+                return 0;
+            }
+            var key = args.Length > 2 ? args[2] : throw new ArgumentException("settings " + action + " needs a value");
+            switch (action)
+            {
+                case "set": settings.StartFolder = Path.GetFullPath(key); break;
+                case "protect": settings.Protected.Add(Path.GetFullPath(key)); break;
+                case "unprotect": settings.Protected.RemoveAll(p => string.Equals(p, Path.GetFullPath(key), StringComparison.OrdinalIgnoreCase)); break;
+                case "exclude": settings.Excluded.Add(Path.GetFullPath(key)); break;
+                case "loglevel": settings.LogLevel = key; break;
+                case "results": settings.SearchResults = int.Parse(key); break;
+                default: throw new ArgumentException("unknown settings action: " + action);
+            }
+            settings.Normalised().Save();
+            Console.WriteLine(JsonSerializer.Serialize(new { saved = Settings.DefaultPath, action, value = key }, json));
+            return 0;
+        }
+
+        case "log":
+        {
+            var log = new LogFile(LogFile.DefaultPath, Settings.Load().LogLevel);
+            var action = args.Length > 1 ? args[1] : "path";
+            if (action == "test")
+            {
+                log.Info("log test line from Platmap.Cli");
+                Console.WriteLine(JsonSerializer.Serialize(new { wrote = log.FilePath, files = log.Files() }, json));
+                return 0;
+            }
+            Console.WriteLine(JsonSerializer.Serialize(new { path = log.FilePath, exists = File.Exists(log.FilePath), files = log.Files() }, json));
+            return 0;
+        }
+
         case "bin":
         {
             var bin = new Bin(root);
