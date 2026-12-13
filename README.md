@@ -30,11 +30,12 @@ move is journalled before it happens, and Restore puts a file back where it came
 | --- | --- |
 | Read-only scanner | working, 132,828 files in 0.4 s on a Linux tree, ~325,000 files/s |
 | Treemap layout | working, area equals bytes, checked numerically |
-| Folder view | working, drill-in, every column carrying its own gap, Enter or a double click opens a file with its own program, Delete moves it to the bin after a confirming second press |
+| Folder view | working, drill-in, every column carrying its own gap, Enter or a double click opens a file with its own program, Delete moves it to the bin after a confirming second press, F2 renames |
+| Rename and new folder | working: F2 renames the selected row or search result and leaves the extension out of the selection, Ctrl+Shift+N makes a folder in the folder you are in, both are written to the journal before anything is touched, and a refused name says which rule it broke (empty, a separator, a name Windows keeps for a device) |
 | Duplicate finder | working, 1,327 groups and 674.5 MB found on /usr |
 | Search | working in the window: 132,828 files indexed, a selective word answered in 3-8 ms (about 60 ms for a word that matches most of the drive), each row saying why it matched; Enter opens the file, Shift+Enter shows it in its folder |
 | Saved index and map | working: the walk and the index are written to disk and loaded on the next start, so the map is drawn and search answers before the disk has been read again |
-| Keyboard | working across search, the map and the folder view: arrows move a selection, Enter goes in, Backspace comes out, Ctrl+F jumps to search |
+| Keyboard | working across search, the map and the folder view: arrows move a selection, Enter goes in, Backspace comes out, Ctrl+F jumps to search, F2 renames, Ctrl+Shift+N makes a folder |
 | Settings screen | working: start folder, folders never proposed for cleanup, folders left out of scans, result count, log level, saved to `settings.json` |
 | Log you can send | working: `platmap.log` next to the settings, rotating at 2 MB, one line per event |
 | First run and error states | working: a first-run note, a card naming any folder that could not be read, a clear state for a folder that does not exist or refuses changes, and a cleanup view that says so instead of failing when the bin cannot be created |
@@ -68,6 +69,11 @@ protected and excluded folders, and a Save that says when it saved.*
 
 *The same data as a list: size, share of the folder, item count, modified time.*
 
+![Renaming from the folder view](docs/screenshots/rename-light.png)
+
+*F2 on a row: the name is offered back with the extension left out of the selection, so
+typing replaces the stem and keeps the `.tsx`. Enter saves, Esc changes nothing.*
+
 ![Duplicates](docs/screenshots/duplicates-light.png)
 
 *Duplicates: 132,066 files walked, 33,651 hashed, 674.5 MB recoverable in 4.3 s.*
@@ -81,6 +87,9 @@ the one that moves. The button arms itself and then confirms, inline.*
 
 *After: nothing left to propose, and the two files sitting in the bin with Restore on each.*
 
+The folder view, duplicates and cleanup pictures above are from `prototype/`; the rest
+are the app as it runs today.
+
 Dark is the option, light is the default:
 
 ![The folder view in dark](docs/screenshots/folder-view-dark.png)
@@ -93,6 +102,9 @@ Dark is the option, light is the default:
   evidence, its risk, and a sentence about what goes wrong if the call was wrong.
 - **A move is a rename.** The bin lives inside the scanned root, so a file is never
   in two places and never in none. Cross-drive moves are refused.
+- **Every change is written down first.** A rename, a new folder and a move to the bin
+  all put their intent on disk before the file system is touched, so a run that is
+  killed halfway can be read back and told honestly instead of guessed at.
 - **The journal comes first.** An intent is flushed to disk before a file is touched,
   and a run killed in between is recovered on the next start.
 - **A prefix match is never a duplicate.** Groups matched on the first 64 KB are

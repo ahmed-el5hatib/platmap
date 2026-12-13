@@ -8,6 +8,7 @@ public enum JournalOp
     Move,
     Restore,
     Purge,
+    Create,
 }
 
 /// <summary>
@@ -171,6 +172,19 @@ public sealed class Journal
                 {
                     Finish(intent.Id, "not-started", "recovered: still in the bin");
                     findings.Add(new RecoveryFinding(intent.Id, intent.Op, intent.Src, intent.Dst, "not-started", "the file is still in the bin"));
+                }
+            }
+            else if (intent.Op == JournalOp.Create)
+            {
+                if (dstExists)
+                {
+                    Finish(intent.Id, "done", "recovered: the folder had already been created");
+                    findings.Add(new RecoveryFinding(intent.Id, intent.Op, intent.Src, intent.Dst, "done", "the folder had already been created"));
+                }
+                else
+                {
+                    Finish(intent.Id, "not-started", "recovered: the folder was never created");
+                    findings.Add(new RecoveryFinding(intent.Id, intent.Op, intent.Src, intent.Dst, "not-started", "the folder was never created"));
                 }
             }
             else

@@ -36,12 +36,32 @@ public sealed class MainWindow : Window
     private int _selected = -1;
     private readonly StackPanel _resultRows = new() { Spacing = 0 };
     private string _view = "map";
+    // Where to come back to after a re-read of the disk: the folder that was open, and
+    // the row that was just changed. Without this, any change throws the person back to
+    // the root of the drive, which makes a rename feel like it lost their place.
+    private string? _reopenPath;
+    private string? _selectAfterRefresh;
     private readonly List<Node> _mapOrder = new();
     private int _mapSelected = -1;
     private readonly List<Node> _folderOrder = new();
     private int _folderSelected = -1;
     private string? _armedDeletePath;
     private DateTime _statusSticky = DateTime.MinValue;
+
+    // The one-line editor a rename or a new folder is typed into. It sits under the
+    // status line and takes the keyboard while it is open, so a stray Delete cannot
+    // act on a row the person is no longer looking at.
+    private readonly TextBlock _promptLabel = new() { FontSize = 12.5, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _promptBox = new() { FontSize = 13.5, MinWidth = 280, Padding = new Thickness(8, 5) };
+    private readonly Border _promptBar = new()
+    {
+        IsVisible = false,
+        Background = Solid("#f7f9fb"),
+        BorderBrush = Line,
+        BorderThickness = new Thickness(0, 0, 0, 1),
+        Padding = new Thickness(18, 8),
+    };
+    private Action<string>? _promptCommit;
 
     /// <summary>An action's message outranks the scan's own line for a few seconds.</summary>
     private void Say(string message)
@@ -67,10 +87,12 @@ public sealed class MainWindow : Window
             : Program.Settings.StartFolder
               ?? (OperatingSystem.IsWindows() ? (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:") + "\\" : "/");
         if (OperatingSystem.IsWindows() && _root.Length == 2 && _root[1] == ':') _root += "\\";
+        if (Program.ViewArg is { Length: > 0 }) _view = Program.ViewArg;
         Title = "Platmap";
         Width = 1440;
         Height = 900;
         Background = Bg;
+        _promptBox.KeyDown += OnPromptKey;
         Content = BuildShell();
         Opened += (_, _) => StartScan();
         // Tunnel, not bubble: arrow keys are otherwise eaten by whatever control has
@@ -84,6 +106,26 @@ public sealed class MainWindow : Window
     /// FNV-1a, not string.GetHashCode: the built-in hash is salted per process, so the
     /// same folder used to change colour every launch and the map looked like a guess.
     /// </summary>
+    /// <summary>The chain from the root down to a path, or empty when that path is gone.</summary>
+    private static List<Node> Trail(Node root, string path)
+    {
+        var want = path.TrimEnd(Path.DirectorySeparatorChar);
+        var found = new List<Node>();
+        var stack = new Stack<(Node Node, List<Node> Path)>();
+        stack.Push((root, new List<Node> { root }));
+        while (stack.Count > 0)
+        {
+            var (node, chain) = stack.Pop();
+            if (string.Equals(node.Path.TrimEnd(Path.DirectorySeparatorChar), want, StringComparison.OrdinalIgnoreCase))
+            {
+                found = chain;
+                break;
+            }
+            foreach (var child in node.Children) stack.Push((child, new List<Node>(chain) { child }));
+        }
+        return found;
+    }
+
     private static int StableHash(string text)
     {
         unchecked
@@ -108,11 +150,24 @@ public sealed class MainWindow : Window
         if (e.Handled) return;
         // A text field keeps its own keys, including the arrows and Enter.
         var focused = FocusManager?.GetFocusedElement();
+        if (focused is TextBox box && !box.IsEffectivelyVisible) focused = null;   // a closed prompt must not keep the keys
         if (focused is TextBox or ComboBox or Avalonia.Controls.Primitives.SelectingItemsControl) return;
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             if (_searchBox is null) ShowSearch();
             _searchBox?.Focus();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.F2)
+        {
+            RenameSelected();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.N && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            NewFolderHere();
             e.Handled = true;
             return;
         }
@@ -124,6 +179,10 @@ public sealed class MainWindow : Window
     {
         switch (e.Key)
         {
+            case Key.F2:
+                RenameSelected();
+                e.Handled = true;
+                break;
             case Key.Left:
             case Key.Up:
                 if (_mapOrder.Count > 0) { _mapSelected = Math.Max(0, _mapSelected <= 0 ? 0 : _mapSelected - 1); ShowMap(); }
@@ -176,6 +235,17 @@ public sealed class MainWindow : Window
                 if (_up.Count > 0) { _node = _up.Pop(); _folderSelected = -1; ShowFolder(); }
                 e.Handled = true;
                 break;
+            case Key.F2:
+                RenameSelected();
+                e.Handled = true;
+                break;
+            case Key.N:
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+                {
+                    NewFolderHere();
+                    e.Handled = true;
+                }
+                break;
             case Key.Delete:
                 if (_folderSelected >= 0 && _folderSelected < _folderOrder.Count)
                     DeleteToBin(_folderOrder[_folderSelected].Path);
@@ -188,7 +258,7 @@ public sealed class MainWindow : Window
     {
         var root = new Grid { ColumnDefinitions = new ColumnDefinitions("232,*") };
         root.Children.Add(BuildSidebar());
-        var main = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*") };
+        var main = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*") };
         var head = new Border
         {
             Background = Panel,
@@ -209,8 +279,22 @@ public sealed class MainWindow : Window
         };
         Grid.SetRow(bar, 1);
         main.Children.Add(bar);
+        _promptBar.Child = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            Children =
+            {
+                _promptLabel,
+                _promptBox,
+                new TextBlock { Text = "Enter saves · Esc cancels", FontSize = 11.5, Foreground = Dim2, VerticalAlignment = VerticalAlignment.Center },
+            },
+        };
+        AutomationProperties.SetName(_promptBox, "Name");
+        Grid.SetRow(_promptBar, 2);
+        main.Children.Add(_promptBar);
         _content.Margin = new Thickness(16);
-        Grid.SetRow(_content, 2);
+        Grid.SetRow(_content, 3);
         main.Children.Add(_content);
         Grid.SetColumn(main, 1);
         root.Children.Add(main);
@@ -234,7 +318,15 @@ public sealed class MainWindow : Window
         stack.Children.Add(Nav("Duplicates", () => ShowDuplicates()));
         stack.Children.Add(Nav("Cleanup", () => ShowCleanup()));
         stack.Children.Add(Nav("Settings", () => ShowSettings()));
-        stack.Children.Add(new TextBlock { Text = "READ-ONLY", FontSize = 10, Foreground = Dim2, Margin = new Thickness(6, 20, 0, 6) });
+        stack.Children.Add(new TextBlock { Text = "WHAT CHANGES", FontSize = 10, Foreground = Dim2, Margin = new Thickness(6, 20, 0, 6) });
+        stack.Children.Add(new TextBlock
+        {
+            Text = "Deletes go to the bin and can be restored. Renames are written to the same journal.",
+            FontSize = 11,
+            Foreground = Dim,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(6, 0, 6, 10),
+        });
         stack.Children.Add(new Border
         {
             Background = Solid("#f7f9fb"),
@@ -308,7 +400,7 @@ public sealed class MainWindow : Window
                     _stats.Text = $"Saved map from {cached.FromCacheAt?.ToLocalTime():HH:mm}\n{Units.Human(cached.Root.Bytes)}\n{cached.FileCount:N0} files\nrefreshing…";
                     _status.Text = $"Map from the saved walk at {cached.FromCacheAt?.ToLocalTime():HH:mm}; reading the disk again now";
                     Program.Log.Info($"map drawn from the saved tree at {cached.FromCacheAt:u}");
-                    if (Program.ViewArg is "folder") ShowFolder(); else ShowMap();
+                    if (_view == "folder") ShowFolder(); else ShowMap();
                 });
             }
         });
@@ -349,6 +441,17 @@ public sealed class MainWindow : Window
             {
                 _scan = scan;
                 _node = scan.Root;
+                if (_reopenPath is { } reopen)
+                {
+                    var trail = Trail(scan.Root, reopen);
+                    if (trail.Count > 0)
+                    {
+                        _node = trail[^1];
+                        _up.Clear();
+                        for (int i = 0; i < trail.Count - 1; i++) _up.Push(trail[i]);
+                    }
+                    _reopenPath = null;
+                }
                 _stats.Text = $"{Units.Human(scan.Root.Bytes)} read\n{scan.FileCount:N0} files\n{scan.Seconds:0.00} s · {scan.FilesPerSecond:N0} files/s" +
                               (scan.Denied.Count > 0 ? $"\n{scan.Denied.Count} folders unreadable" : "\nNo unreadable folders");
                 if (DateTime.UtcNow > _statusSticky)
@@ -381,16 +484,19 @@ public sealed class MainWindow : Window
                     {
                         _index = built;
                         if (_searchBox is not null) _searchBox.IsEnabled = true;
-                        if (Program.ViewArg == "search") ShowSearch();
+                        if (_view == "search" && _searchBox is null) ShowSearch();
                         if (Program.DumpA11y) Dispatcher.UIThread.Post(() => DumpAccessibleNames("search"), DispatcherPriority.Background);
                     });
                 });
-                switch (Program.ViewArg)
+                switch (_view)
                 {
                     case "folder": ShowFolder(); break;
                     case "duplicates": ShowDuplicates(); break;
                     case "cleanup": ShowCleanup(); break;
                     case "settings": ShowSettings(); break;
+                    case "search":
+                        if (_searchBox is not null) RunSearch(_searchBox.Text ?? "");
+                        break;
                     default: ShowMap(); break;
                 }
                 if (Program.DumpA11y) Dispatcher.UIThread.Post(() => DumpAccessibleNames(Program.ViewArg), DispatcherPriority.Background);
@@ -436,7 +542,7 @@ public sealed class MainWindow : Window
 
         var hint = new TextBlock
         {
-            Text = "Ctrl+F jumps here · Up and Down move · Enter opens the file · Shift+Enter shows it in its folder · Delete moves it to the bin · Esc clears",
+            Text = "Ctrl+F jumps here · Up and Down move · Enter opens the file · Shift+Enter shows it in its folder · F2 renames it · Delete moves it to the bin · Esc clears",
             FontSize = 11.5,
             Foreground = Dim2,
             Margin = new Thickness(2, 8, 0, 8),
@@ -496,6 +602,13 @@ public sealed class MainWindow : Window
                 if (_searchBox is not null) { _searchBox.Text = ""; RunSearch(""); }
                 e.Handled = true;
                 break;
+            case Key.F2:
+            {
+                var hit = _selected >= 0 && _selected < _hits.Count ? _hits[_selected] : null;
+                if (hit is not null) RenameSelected();
+                e.Handled = true;
+                break;
+            }
             case Key.Delete:
             {
                 var hit = _selected >= 0 && _selected < _hits.Count ? _hits[_selected] : null;
@@ -645,15 +758,10 @@ public sealed class MainWindow : Window
             return;
         }
         _armedDeletePath = null;
-        if (!Bin.TryOpen(_root, out var bin, out var problem) || bin is null)
-        {
-            Say(problem ?? "The bin could not be opened.");
-            Program.Log.Warn("delete refused: " + _status.Text);
-            return;
-        }
+        if (!TryBin(out var bin)) return;
         try
         {
-            var entry = bin.Move(path, "deleted from the window");
+            var entry = bin!.Move(path, "deleted from the window");
             Program.Log.Info($"moved to the bin: {path} -> {entry.BinPath}");
             Say($"Moved {Path.GetFileName(path)} to the bin. Restore it from Cleanup. Nothing was deleted.");
             RefreshAfterChange();
@@ -669,6 +777,7 @@ public sealed class MainWindow : Window
     /// <summary>The tree and the index are stale after a move: read the disk again in the background.</summary>
     private void RefreshAfterChange()
     {
+        _reopenPath ??= _node?.Path;
         _index = null;
         _plan = null;
         _dupes = null;
@@ -677,6 +786,126 @@ public sealed class MainWindow : Window
         IndexStore.Forget(_root);
         TreeStore.Forget(_root);
         StartScan();
+    }
+
+    /// <summary>The bin's journal is the record for every change, so one open serves them all.</summary>
+    private bool TryBin(out Bin? bin)
+    {
+        if (Bin.TryOpen(_root, out bin, out var problem) && bin is not null) return true;
+        Say(problem ?? "The bin could not be opened.");
+        Program.Log.Warn("edit refused: " + _status.Text);
+        return false;
+    }
+
+    /// <summary>Whatever the person has picked in the view they are looking at.</summary>
+    private string? SelectedPath()
+    {
+        if (_view == "folder" && _folderSelected >= 0 && _folderSelected < _folderOrder.Count)
+            return _folderOrder[_folderSelected].Path;
+        if (_view == "search" && _selected >= 0 && _selected < _hits.Count)
+            return _hits[_selected].Path;
+        if (_view == "map" && _mapSelected >= 0 && _mapSelected < _mapOrder.Count)
+            return _mapOrder[_mapSelected].Path;
+        return null;
+    }
+
+    private void RenameSelected()
+    {
+        var path = SelectedPath();
+        if (path is null)
+        {
+            Say("Pick a file or a folder first, then press F2.");
+            return;
+        }
+        if (string.Equals(path.TrimEnd(Path.DirectorySeparatorChar), _root.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+        {
+            Say("That is the folder Platmap is reading. Pick something inside it.");
+            return;
+        }
+        var name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar));
+        Ask("Rename " + name + " to", name, typed => DoRename(path, typed));
+    }
+
+    private void DoRename(string path, string newName)
+    {
+        if (!TryBin(out var bin)) return;
+        var result = new Edits(bin!.Journal).Rename(path, newName);
+        Say(result.Sentence);
+        if (result.Ok)
+        {
+            Program.Log.Info(result.Sentence);
+            if (_node is not null && string.Equals(_node.Path.TrimEnd(Path.DirectorySeparatorChar), path.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                _reopenPath = result.NewPath;   // the folder that was open has a new name
+            _selectAfterRefresh = result.NewPath;
+            RefreshAfterChange();
+        }
+        else
+        {
+            Program.Log.Warn("rename refused: " + result.Sentence);
+        }
+    }
+
+    private void NewFolderHere()
+    {
+        var parent = _view == "folder" && _node is not null ? _node.Path : _root;
+        Ask("New folder in " + Short(parent), "New folder", name => DoNewFolder(parent, name));
+    }
+
+    private void DoNewFolder(string parent, string name)
+    {
+        if (!TryBin(out var bin)) return;
+        var result = new Edits(bin!.Journal).NewFolder(parent, name);
+        Say(result.Sentence);
+        if (result.Ok)
+        {
+            Program.Log.Info(result.Sentence);
+            _selectAfterRefresh = result.NewPath;
+            RefreshAfterChange();
+        }
+        else
+        {
+            Program.Log.Warn("new folder refused: " + result.Sentence);
+        }
+    }
+
+    private void Ask(string title, string initial, Action<string> commit)
+    {
+        _promptLabel.Text = title;
+        _promptBox.Text = initial;
+        _promptCommit = commit;
+        _promptBar.IsVisible = true;
+        // The extension stays out of the selection: renaming usually keeps it.
+        var dot = initial.LastIndexOf('.');
+        _promptBox.SelectionStart = 0;
+        _promptBox.SelectionEnd = dot > 0 ? dot : initial.Length;
+        Dispatcher.UIThread.Post(() => _promptBox.Focus());
+    }
+
+    private void ClosePrompt()
+    {
+        _promptCommit = null;
+        _promptBar.IsVisible = false;
+        // Without this the keyboard stays on the hidden box, and the window's own
+        // keys (F2, arrows, Delete) would be swallowed by a control nobody can see.
+        Focus();
+    }
+
+    private void OnPromptKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            var typed = _promptBox.Text ?? "";
+            var commit = _promptCommit;
+            ClosePrompt();
+            commit?.Invoke(typed);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            ClosePrompt();
+            Say("Nothing changed.");
+            e.Handled = true;
+        }
     }
 
     /// <summary>Show the file in the folder that holds it. Nothing is opened or changed.</summary>
@@ -974,7 +1203,7 @@ public sealed class MainWindow : Window
                 new TextBlock { Text = "Platmap reads a drive and shows you where the space went", FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = TextBrush },
                 new TextBlock
                 {
-                    Text = "Nothing here deletes a file. Cleanup moves files into a bin inside the folder, every move is written down before it happens, and Restore puts a file back where it came from. Search finds any file on the drive: press Ctrl+F, or pick Search on the left.",
+                    Text = "Nothing here deletes a file. Delete, cleanup and a rename all write down what they are about to do before they touch anything, a delete moves the file into a bin inside the folder, and Restore puts it back where it came from. F2 renames the row you picked, Ctrl+Shift+N makes a folder, and Ctrl+F searches every file on the drive.",
                     FontSize = 12.5,
                     Foreground = Dim,
                     TextWrapping = TextWrapping.Wrap,
@@ -1122,6 +1351,12 @@ public sealed class MainWindow : Window
         double total = Math.Max(1, _node.Bytes);
         _folderOrder.Clear();
         _folderOrder.AddRange(_node.Children.OrderByDescending(c => c.Bytes).Take(300));
+        if (_selectAfterRefresh is { } want)
+        {
+            var at = _folderOrder.FindIndex(c => string.Equals(c.Path, want, StringComparison.Ordinal));
+            if (at >= 0) _folderSelected = at;
+            _selectAfterRefresh = null;
+        }
         if (_folderSelected >= _folderOrder.Count) _folderSelected = _folderOrder.Count - 1;
         foreach (var c in _folderOrder)
         {
@@ -1144,7 +1379,7 @@ public sealed class MainWindow : Window
             };
             rows.Children.Add(row);
         }
-        Scroll(rows);
+        Scroll(rows, "Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Delete moves it to the bin");
     }
 
     private Control Row(string[] cells, bool header = false, bool selected = false, string? spoken = null)
@@ -1181,10 +1416,10 @@ public sealed class MainWindow : Window
         return border;
     }
 
-    private void Scroll(Control content)
+    private void Scroll(Control content, string? hint = null)
     {
         _content.Children.Clear();
-        _content.Children.Add(new Border
+        var table = new Border
         {
             Background = Panel,
             BorderBrush = Line,
@@ -1192,7 +1427,19 @@ public sealed class MainWindow : Window
             CornerRadius = new CornerRadius(10),
             ClipToBounds = true,
             Child = new ScrollViewer { Content = content },
-        });
+        };
+        if (hint is null)
+        {
+            _content.Children.Add(table);
+            return;
+        }
+        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+        var line = new TextBlock { Text = hint, FontSize = 11.5, Foreground = Dim2, Margin = new Thickness(2, 0, 0, 8) };
+        Grid.SetRow(line, 0);
+        grid.Children.Add(line);
+        Grid.SetRow(table, 1);
+        grid.Children.Add(table);
+        _content.Children.Add(grid);
     }
 
     // ---------- duplicates ----------
