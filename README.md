@@ -4,8 +4,8 @@ A file manager that draws your disk before it lists it. The storage map is neste
 rectangles where a tile's area is exactly the bytes it stands for, so the answer to
 "where did my space go" is the picture, not a number you have to trust.
 
-Windows is the target. The core is C# and runs on .NET 8; the interface you see below
-is a working prototype in the browser, and the WinUI 3 shell over the same core is next.
+Windows is the target. The core is C# on .NET 8 and the interface is its own native
+window (Avalonia): no browser, no local server, no localhost address.
 
 **[Download the Windows installer](https://github.com/ahmed-el5hatib/platmap/releases/tag/v0.1.3)**:
 run `platmap-setup-0.1.3.exe`. It installs to Program Files, adds a Start menu
@@ -30,14 +30,38 @@ move is journalled before it happens, and Restore puts a file back where it came
 | --- | --- |
 | Read-only scanner | working, 132,828 files in 0.4 s on a Linux tree, ~325,000 files/s |
 | Treemap layout | working, area equals bytes, checked numerically |
-| Folder view | working, sortable, drill-in |
+| Folder view | working, drill-in, every column carrying its own gap |
 | Duplicate finder | working, 1,327 groups and 674.5 MB found on /usr |
-| Settings and log | working, with a screen in the window:  `settings.json` (start folder, protected folders, exclusions, result count, log level) and a rotating `platmap.log` the user can send |
-| Search | working in the window, 132,828 files indexed in 1.41 s, a query answered in 2.5-7.7 ms for selective words (about 60 ms for words that match most of the drive) |
+| Search | working in the window: 132,828 files indexed, a selective word answered in 3-8 ms (about 60 ms for a word that matches most of the drive), each row saying why it matched |
+| Saved index and map | working: the walk and the index are written to disk and loaded on the next start, so the map is drawn and search answers before the disk has been read again |
+| Keyboard | working across search, the map and the folder view: arrows move a selection, Enter goes in, Backspace comes out, Ctrl+F jumps to search |
+| Settings screen | working: start folder, folders never proposed for cleanup, folders left out of scans, result count, log level, saved to `settings.json` |
+| Log you can send | working: `platmap.log` next to the settings, rotating at 2 MB, one line per event |
+| First run and error states | working: a first-run note, a card naming any folder that could not be read, and a clear state for a folder that does not exist or refuses changes |
+| Accessible names | working: every tile, folder row and search result carries a name a screen reader can read; checked by printing them, not by a screen reader |
 | Suggestion engine | working, read-only, rolls up to a few lines |
 | Journal and bin | built and tested |
-| Cleanup screen | working: plan, confirm, move to the bin, restore |
-| WinUI 3 shell | next |
+| Cleanup screen | working: plan, confirm, move to the bin, restore, and a refusal that says why in words |
+| Dark theme | not in the app yet; the dark screenshots below are the prototype |
+| Explorer integration, clipboard watching | not built, not planned for this version |
+
+### Launch, measured
+
+The walk and the index are saved between runs. On the next start the map is drawn from
+the saved walk while the disk is read again in the background. On a 132,828-file tree,
+one core: process start 19:33:45.389, saved map on screen 19:33:45.950, fresh walk done
+19:33:46.712; the saved index loads in 194 ms. On a drive with millions of files that
+gap is the whole walk.
+
+![The first-run note and an unreadable folder](docs/screenshots/first-run-light.png)
+
+*First run: what the app does, that nothing is deleted, and the folder the walk was
+refused, named rather than counted.*
+
+![The settings screen](docs/screenshots/settings-light.png)
+
+*Settings: the file it is using, the start folder, the result count, the log level,
+protected and excluded folders, and a Save that says when it saved.*
 
 ![The folder view](docs/screenshots/folder-view-light.png)
 
@@ -116,10 +140,10 @@ opens folders, reads sizes, hashes files, and has no write call in it.
 
 ## Tests
 
-65 unit tests plus a harness that kills the process on purpose.
+111 unit tests plus a harness that kills the process on purpose.
 
 ```
-csharp/Platmap.Core.Tests/   65 tests: layout, walker, duplicates, suggestions, journal, bin, cleanup gate
+csharp/Platmap.Core.Tests/   111 tests: layout, walker, duplicates, suggestions, journal, bin, cleanup gate, index, saved tree, settings, log, failure wording
 csharp/CrashHarness/         moves 3,000 real files so the run can be killed mid-move
 ```
 
@@ -130,10 +154,13 @@ reported it as "the move never happened" rather than guessing.
 
 ## Where it is going
 
-The map is the part that exists; the explorer read path, the cleanup screen behind the
-journal, and the WinUI 3 shell come next, in that order. The method is written down in
-[docs/METHODOLOGY.md](docs/METHODOLOGY.md): vertical slices that end in something
-runnable, measured rather than estimated.
+The window exists and the read path is finished; what is left is the parts that need a
+decision rather than more code: making the background refresh cheaper without showing a
+stale size (measured and rejected once, see
+[docs/METHODOLOGY.md](docs/METHODOLOGY.md)), Explorer integration, and anything the
+first person to run it on Windows reports. The method is written down in the same file:
+vertical slices that end in something runnable, measured rather than estimated, with a
+README that is kept current in the same push as the change.
 
 ## License
 
