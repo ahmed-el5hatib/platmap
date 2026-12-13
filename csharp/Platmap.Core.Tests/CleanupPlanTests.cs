@@ -64,3 +64,42 @@ public class ProtectedFolderTests : IDisposable
         Assert.Equal(expected, CleanupPlan.IsUnder(path, folder));
     }
 }
+
+public class BinOpeningTests : IDisposable
+{
+    private readonly string _root;
+
+    public BinOpeningTests()
+    {
+        _root = Path.Combine(Path.GetTempPath(), "platmap-binopen-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_root);
+    }
+
+    public void Dispose()
+    {
+        try { File.SetUnixFileMode(_root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); } catch { }
+        try { Directory.Delete(_root, true); } catch { }
+    }
+
+    [Fact]
+    public void AWritableFolderOpensABin()
+    {
+        Assert.True(Bin.TryOpen(_root, out var bin, out var problem));
+        Assert.NotNull(bin);
+        Assert.Null(problem);
+        Assert.True(Directory.Exists(bin!.BinPath));
+    }
+
+    [Fact]
+    public void AFolderThatRefusesWritesIsASentenceNotACrash()
+    {
+        if (OperatingSystem.IsWindows()) return;   // needs unix permissions
+        File.SetUnixFileMode(_root, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        Assert.False(Bin.TryOpen(_root, out var bin, out var problem));
+        Assert.Null(bin);
+        Assert.NotNull(problem);
+        Assert.Contains("does not allow changes", problem);
+        Assert.Contains("Nothing was moved", problem);
+    }
+}

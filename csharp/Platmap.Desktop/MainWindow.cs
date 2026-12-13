@@ -1152,6 +1152,31 @@ public sealed class MainWindow : Window
         _content.Children.Clear();
         var stack = new StackPanel { Spacing = 10 };
 
+        var binOk = Bin.TryOpen(root, out var openedBin, out var binProblem) && openedBin is not null;
+        if (!binOk)
+        {
+            // No bin means no move button at all: nothing is offered that cannot be done.
+            stack.Children.Add(new Border
+            {
+                Background = Solid("#fdf3f2"),
+                BorderBrush = Solid("#f0cdc9"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(18, 14),
+                Child = new StackPanel
+                {
+                    Spacing = 4,
+                    Children =
+                    {
+                        new TextBlock { Text = "Cleanup cannot run in this folder", FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = TextBrush },
+                        new TextBlock { Text = binProblem ?? "The bin could not be created.", FontSize = 12.5, Foreground = Dim, TextWrapping = TextWrapping.Wrap, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left },
+                        new TextBlock { Text = "Duplicates are still found and listed below; only moving them is unavailable.", FontSize = 11.5, Foreground = Dim2 },
+                    },
+                },
+            });
+            Program.Log.Warn("cleanup unavailable in " + root + ": " + (binProblem ?? "bin could not be created"));
+        }
+
         var plan = _plan;
         var head = new Border
         {
@@ -1188,8 +1213,10 @@ public sealed class MainWindow : Window
 
         var move = new Button
         {
-            Content = plan is null || plan.Items.Count == 0 ? "Nothing to move" : $"Move {plan.Items.Count} file{(plan.Items.Count == 1 ? "" : "s")} to the bin",
-            IsEnabled = plan is not null && plan.Items.Count > 0,
+            Content = !binOk ? "Cannot move here"
+                : plan is null || plan.Items.Count == 0 ? "Nothing to move"
+                : $"Move {plan.Items.Count} file{(plan.Items.Count == 1 ? "" : "s")} to the bin",
+            IsEnabled = binOk && plan is not null && plan.Items.Count > 0,
             Background = Accent,
             Foreground = Brushes.White,
             Padding = new Thickness(14, 8),
@@ -1251,8 +1278,7 @@ public sealed class MainWindow : Window
             }
         }
 
-        var bin = new Bin(root);
-        var entries = bin.Entries();
+        var entries = openedBin?.Entries() ?? (IReadOnlyList<BinEntry>)Array.Empty<BinEntry>();
         stack.Children.Add(new TextBlock
         {
             Text = entries.Count == 0
