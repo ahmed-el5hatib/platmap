@@ -25,6 +25,12 @@ public sealed class Settings
     /// <summary>Keep folders above files in the folder view, whatever the sort column.</summary>
     public bool FoldersFirst { get; set; }
 
+    /// <summary>Show a second folder beside the folder view, to move things into.</summary>
+    public bool SplitView { get; set; }
+
+    /// <summary>The folder the second pane was last showing.</summary>
+    public string? SplitFolder { get; set; }
+
     public string LogLevel { get; set; } = "info";
 
     /// <summary>False until the first-run note has been read and dismissed.</summary>

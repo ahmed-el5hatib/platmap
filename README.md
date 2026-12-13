@@ -38,6 +38,7 @@ move is journalled before it happens, and Restore puts a file back where it came
 | Search | working in the window: 132,828 files indexed, a selective word answered in 3-8 ms (about 60 ms for a word that matches most of the drive), each row saying why it matched; Enter opens the file, Shift+Enter shows it in its folder |
 | Saved index and map | working: the walk and the index are written to disk and loaded on the next start, so the map is drawn and search answers before the disk has been read again |
 | Keyboard | working across search, the map and the folder view: arrows move a selection, Shift with the arrows extends it, Ctrl+A picks every row, Esc drops back to one, Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, Enter goes in, Backspace comes out, Ctrl+F jumps to search, F2 renames, Ctrl+Shift+N makes a folder, Ctrl+L jumps to a typed path, Alt+Left and Alt+Right walk back and forward through the folders you opened, S changes the sort column and Shift+S turns it around, F keeps folders above files and remembers it, F5 reads the folder again, Home and End jump to the ends and PageUp and PageDown move a screen at a time, `/` filters the folder by name and Esc clears it |
+| Two panes | working: a second folder beside the list, with its own rows and its own sort; click a side to make it the one the keys act on, Tab switches, F6 moves the picked rows to the other side and F7 copies them there, and the second folder is remembered between runs |
 | Recent folders | working: the sidebar lists the last six folders you were in, newest first, and one click goes back there; it is the same trail Alt+Left walks |
 | Settings screen | working: start folder, folders never proposed for cleanup, folders left out of scans, result count, log level, saved to `settings.json` |
 | Log you can send | working: `platmap.log` next to the settings, rotating at 2 MB, one line per event |
@@ -87,6 +88,12 @@ says how many and how big, and Delete moves the whole batch to the bin in one pr
 */usr/lib: all 83 entries, folders and files, empty ones included. The list is read from
 the folder itself when you open it, so nothing is missing because of how the scan stores
 things.*
+
+![Two panes side by side](docs/screenshots/two-panes-light.png)
+
+*Two panes: the folder on the left is where the rows are picked, the folder on the right is
+where they go. F6 moved `sub` across; the line under the title says so, and the other pane
+lists it straight away.*
 
 ![Recent folders in the sidebar](docs/screenshots/recent-light.png)
 

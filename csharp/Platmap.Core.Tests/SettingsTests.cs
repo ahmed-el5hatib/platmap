@@ -151,6 +151,25 @@ public class LogFileTests : IDisposable
     }
 
     [Fact]
+    public void TheSecondPaneAndItsFolderAreRemembered()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "platmap-settings-" + Guid.NewGuid().ToString("N") + ".json");
+
+        new Settings { SplitView = true, SplitFolder = "/home/someone/inbox" }.Save(path);
+        var read = Settings.Load(path);
+
+        Assert.True(read.SplitView);
+        Assert.Equal("/home/someone/inbox", read.SplitFolder);
+        File.Delete(path);
+    }
+
+    [Fact]
+    public void ASecondPaneOffByDefault()
+    {
+        Assert.False(Settings.Load(Path.Combine(Path.GetTempPath(), "platmap-nothing-" + Guid.NewGuid().ToString("N") + ".json")).SplitView);
+    }
+
+    [Fact]
     public void FoldersFirstIsRemembered()
     {
         var path = Path.Combine(Path.GetTempPath(), "platmap-settings-" + Guid.NewGuid().ToString("N") + ".json");
