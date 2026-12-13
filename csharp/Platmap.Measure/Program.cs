@@ -34,6 +34,7 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        if (args.Length > 1 && args[0] == "reuse") return Reuse.Run(args[1], args.Length > 2 ? args[2] : null);
         string? root = null;
         string? outPath = null;
         bool pause = args.Length == 0;
