@@ -37,7 +37,8 @@ move is journalled before it happens, and Restore puts a file back where it came
 | Keyboard | working across search, the map and the folder view: arrows move a selection, Enter goes in, Backspace comes out, Ctrl+F jumps to search |
 | Settings screen | working: start folder, folders never proposed for cleanup, folders left out of scans, result count, log level, saved to `settings.json` |
 | Log you can send | working: `platmap.log` next to the settings, rotating at 2 MB, one line per event |
-| First run and error states | working: a first-run note, a card naming any folder that could not be read, and a clear state for a folder that does not exist or refuses changes |
+| First run and error states | working: a first-run note, a card naming any folder that could not be read, a clear state for a folder that does not exist or refuses changes, and a cleanup view that says so instead of failing when the bin cannot be created |
+| Long paths | declared `longPathAware`, so Windows paths past 260 characters are read rather than refused |
 | Accessible names | working: every tile, folder row and search result carries a name a screen reader can read; checked by printing them, not by a screen reader |
 | Suggestion engine | working, read-only, rolls up to a few lines |
 | Journal and bin | built and tested |

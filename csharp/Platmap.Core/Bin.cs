@@ -45,6 +45,27 @@ public sealed class Bin
         Journal = new Journal(Path.Combine(BinPath, "journal.jsonl"));
     }
 
+    /// <summary>
+    /// Opens the bin, or explains why it cannot be opened instead of throwing. The bin
+    /// lives inside the scanned folder, so a folder the app may not write to (a drive
+    /// root without administrator, a read-only folder) has to be a sentence, not a crash.
+    /// </summary>
+    public static bool TryOpen(string root, out Bin? bin, out string? problem, BinOptions? options = null)
+    {
+        try
+        {
+            bin = new Bin(root, options);
+            problem = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or NotSupportedException)
+        {
+            bin = null;
+            problem = Failures.Describe(ex, Path.Combine(Path.GetFullPath(root), (options ?? new BinOptions()).BinFolderName)).Sentence;
+            return false;
+        }
+    }
+
     public string BinPath { get; }
     public Journal Journal { get; }
 

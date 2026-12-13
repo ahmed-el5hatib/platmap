@@ -81,6 +81,20 @@ Saving from the screen wrote the file and logged it (`settings saved: 1 protecte
 0 excluded, 120 results, log level info`); screenshot in
 `docs/screenshots/settings-light.png`.
 
+## [Unreleased]
+
+### Fixed
+
+- **Cleanup on a folder the app cannot write to no longer takes the window down.** The
+  bin lives inside the scanned folder, so on a drive root without administrator (the
+  default on `C:\`) creating it threw and the app aborted. It now shows "Cleanup cannot
+  run in this folder" with the reason and a disabled "Cannot move here", and the
+  duplicates are still listed. Found by running the cleanup view against a read-only
+  folder, which is the shape `C:\` has for a normal user on Windows.
+- **Long paths on Windows.** The window now declares `longPathAware`, without which a
+  path over 260 characters throws and every folder past it would be reported as
+  unreadable. Real drives have them.
+
 ## [0.1.3] - 2026-12-13
 
 Launch from disk, keyboard, settings, log, error states, and the fixes below. See
