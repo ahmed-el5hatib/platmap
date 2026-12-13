@@ -8,6 +8,18 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **Sort and filter the folder view.** Click a column heading to order the rows by name,
+  size, item count or modified time; clicking the heading already in use turns it around,
+  and the heading shows a ▲ or ▼ so the order on screen is never a guess. S cycles the
+  column and Shift+S turns it around, for people who never touch the mouse. `/` opens a
+  filter over the folder and the rows narrow as you type, with "4 of 68 names match" in
+  the line above them; Enter hands the keyboard back to the rows with the filter still on,
+  Esc clears it, and a folder where nothing matches says so instead of looking empty. The
+  order stays while you move between folders; the filter does not, so a filter you forgot
+  about cannot make the next folder look empty. The rules live in Core
+  (`Sorting.Order`, `Filtering.ByName`) with 12 tests: every key, both directions, folders
+  first, and the name tie-break that makes two runs agree.
+
 - **Back and forward.** Alt+Left and Alt+Right walk through the folders you opened, in
   the order you opened them, the way a file manager does. A folder you reach by going up,
   by a typed path or by drilling in lands in the same trail; going back and then opening

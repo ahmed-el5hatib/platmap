@@ -50,6 +50,32 @@ public sealed class MainWindow : Window
     private int _mapSelected = -1;
     private readonly List<Node> _folderOrder = new();
     private int _folderSelected = -1;
+
+    // How the folder view is ordered, and the name filter over it. The order is kept
+    // while you move between folders; the filter is not, because a filter you forgot
+    // about makes the next folder look empty.
+    private SortKey _sortKey = SortKey.Size;
+    private bool _sortAsc;
+    private string _filter = "";
+    private string _folderShown = "";
+    private bool _filterSyncing;
+    private readonly TextBlock _filterCount = new() { FontSize = 11.5, Foreground = Dim2, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _filterBox = new()
+    {
+        FontSize = 13.5,
+        MinWidth = 260,
+        Padding = new Thickness(8, 5),
+        Watermark = "Part of a name",
+    };
+    private readonly Border _filterBar = new()
+    {
+        IsVisible = false,
+        Background = Solid("#f7f9fb"),
+        BorderBrush = Line,
+        BorderThickness = new Thickness(0, 0, 0, 1),
+        Padding = new Thickness(18, 8),
+    };
+
     private string? _armedDeletePath;
     private DateTime _statusSticky = DateTime.MinValue;
 
@@ -175,6 +201,12 @@ public sealed class MainWindow : Window
         var focused = FocusManager?.GetFocusedElement();
         if (focused is TextBox box && !box.IsEffectivelyVisible) focused = null;   // a closed prompt must not keep the keys
         if (focused is TextBox or ComboBox or Avalonia.Controls.Primitives.SelectingItemsControl) return;
+        if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            OpenFilter();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             if (_searchBox is null) ShowSearch();
@@ -274,6 +306,18 @@ public sealed class MainWindow : Window
                     DeleteToBin(_folderOrder[_folderSelected].Path);
                 e.Handled = true;
                 break;
+            case Key.S:
+                if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+                {
+                    CycleSort(backwards: e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                    e.Handled = true;
+                }
+                break;
+            case Key.OemQuestion:   // the / key on a US layout
+            case Key.Divide:
+                OpenFilter();
+                e.Handled = true;
+                break;
         }
     }
 
@@ -281,7 +325,7 @@ public sealed class MainWindow : Window
     {
         var root = new Grid { ColumnDefinitions = new ColumnDefinitions("232,*") };
         root.Children.Add(BuildSidebar());
-        var main = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*") };
+        var main = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*") };
         var head = new Border
         {
             Background = Panel,
@@ -314,10 +358,27 @@ public sealed class MainWindow : Window
             },
         };
         AutomationProperties.SetName(_promptBox, "Name");
-        Grid.SetRow(_promptBar, 2);
+        Grid.SetRow(_promptBar, 3);
         main.Children.Add(_promptBar);
+        _filterBar.Child = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            Children =
+            {
+                new TextBlock { Text = "Filter", FontSize = 12.5, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center },
+                _filterBox,
+                _filterCount,
+                new TextBlock { Text = "Enter hands the rows back · Esc clears", FontSize = 11.5, Foreground = Dim2, VerticalAlignment = VerticalAlignment.Center },
+            },
+        };
+        AutomationProperties.SetName(_filterBox, "Filter this folder by name");
+        _filterBox.TextChanged += OnFilterChanged;
+        _filterBox.KeyDown += OnFilterKey;
+        Grid.SetRow(_filterBar, 2);
+        main.Children.Add(_filterBar);
         _content.Margin = new Thickness(16);
-        Grid.SetRow(_content, 3);
+        Grid.SetRow(_content, 4);
         main.Children.Add(_content);
         Grid.SetColumn(main, 1);
         root.Children.Add(main);
@@ -1491,13 +1552,22 @@ public sealed class MainWindow : Window
         if (_node is null) { Placeholder("Reading the disk…"); return; }
         _view = "folder";
         _headline.Text = "Folder view";
-        _meta.Text = $"{_node.Path} · {Units.Human(_node.Bytes)} · {_node.ItemCount} items";
+        if (!string.Equals(_folderShown, _node.Path, StringComparison.Ordinal))
+        {
+            _folderShown = _node.Path;
+            if (_filter.Length > 0) { ClearFilter(releaseKeyboard: false); return; }
+        }
+
+        var matching = Filtering.ByName(_node.Children, _filter);
+        var ordered = Sorting.Order(matching, _sortKey, _sortAsc);
+        _folderOrder.Clear();
+        _folderOrder.AddRange(ordered.Take(300));
+        _meta.Text = $"{_node.Path} · {Units.Human(_node.Bytes)} · {_node.ItemCount} items · {SortLine()}{FilterLine(matching.Count)}";
+        _filterCount.Text = _filter.Trim().Length == 0 ? "" : $"{matching.Count:N0} of {_node.Children.Count:N0}";
 
         var rows = new StackPanel { Spacing = 0 };
-        rows.Children.Add(Row(new[] { "Name", "Size", "Of folder", "Items", "Modified" }, header: true));
+        rows.Children.Add(FolderHeader());
         double total = Math.Max(1, _node.Bytes);
-        _folderOrder.Clear();
-        _folderOrder.AddRange(_node.Children.OrderByDescending(c => c.Bytes).Take(300));
         if (_selectAfterRefresh is { } want)
         {
             var at = _folderOrder.FindIndex(c => string.Equals(c.Path, want, StringComparison.Ordinal));
@@ -1505,6 +1575,17 @@ public sealed class MainWindow : Window
             _selectAfterRefresh = null;
         }
         if (_folderSelected >= _folderOrder.Count) _folderSelected = _folderOrder.Count - 1;
+        if (_folderOrder.Count == 0)
+        {
+            var note = _filter.Length > 0
+                ? $"Nothing in this folder has \"{_filter}\" in its name. Esc clears the filter."
+                : "This folder is empty.";
+            rows.Children.Add(new Border
+            {
+                Padding = new Thickness(16, 14),
+                Child = new TextBlock { Text = note, FontSize = 13, Foreground = Dim, TextWrapping = TextWrapping.Wrap },
+            });
+        }
         foreach (var c in _folderOrder)
         {
             bool selected = ReferenceEquals(c, _folderSelected >= 0 && _folderSelected < _folderOrder.Count ? _folderOrder[_folderSelected] : null);
@@ -1526,7 +1607,150 @@ public sealed class MainWindow : Window
             };
             rows.Children.Add(row);
         }
-        Scroll(rows, "Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves it to the bin");
+        Scroll(rows, "Click a column heading to sort · / filters by name · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves it to the bin");
+    }
+
+    /// <summary>
+    /// The heading row, with each column that can be sorted made clickable. The column in
+    /// use carries an arrow, so the order on screen is never a guess.
+    /// </summary>
+    private Control FolderHeader()
+    {
+        var cells = new (string Label, SortKey? Key)[]
+        {
+            ("Name", SortKey.Name), ("Size", SortKey.Size), ("Of folder", null), ("Items", SortKey.Items), ("Modified", SortKey.Modified),
+        };
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,110,90,80,150"), Margin = new Thickness(12, 0) };
+        for (int i = 0; i < cells.Length; i++)
+        {
+            var (label, key) = cells[i];
+            bool active = key is { } k && k == _sortKey;
+            var tb = new TextBlock
+            {
+                Text = active ? label + (_sortAsc ? " ▲" : " ▼") : label,
+                FontSize = 11,
+                Foreground = active ? Accent : Dim2,
+                FontWeight = active ? FontWeight.Bold : FontWeight.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            if (i >= 1) tb.HorizontalAlignment = i == 4 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            if (i == 3) tb.Margin = new Thickness(0, 0, 16, 0);
+            if (i == 4) tb.Margin = new Thickness(8, 0, 0, 0);
+            Control cell = tb;
+            if (key is { } sortKey)
+            {
+                var button = new Border { Background = Brushes.Transparent, Child = tb, Cursor = new Cursor(StandardCursorType.Hand) };
+                AutomationProperties.SetName(button, $"Sort by {label.ToLowerInvariant()}");
+                button.PointerPressed += (_, e) => { SortBy(sortKey); e.Handled = true; };
+                cell = button;
+            }
+            Grid.SetColumn(cell, i);
+            g.Children.Add(cell);
+        }
+        return new Border
+        {
+            Height = 32,
+            Background = Solid("#f7f9fb"),
+            BorderBrush = Line,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = g,
+        };
+    }
+
+    /// <summary>Clicking the column already in use turns it around; a new column starts in its natural direction.</summary>
+    private void SortBy(SortKey key)
+    {
+        var keep = _folderSelected >= 0 && _folderSelected < _folderOrder.Count ? _folderOrder[_folderSelected].Path : null;
+        if (_sortKey == key) _sortAsc = !_sortAsc;
+        else { _sortKey = key; _sortAsc = Sorting.DefaultAscending(key); }
+        if (keep is not null) _selectAfterRefresh = keep;
+        ShowFolder();
+    }
+
+    /// <summary>S cycles the column and Shift+S turns it around, for people who never touch the mouse.</summary>
+    private void CycleSort(bool backwards)
+    {
+        var order = new[] { SortKey.Name, SortKey.Size, SortKey.Items, SortKey.Modified };
+        int at = Array.IndexOf(order, _sortKey);
+        var keep = _folderSelected >= 0 && _folderSelected < _folderOrder.Count ? _folderOrder[_folderSelected].Path : null;
+        if (backwards) _sortAsc = !_sortAsc;
+        else
+        {
+            _sortKey = order[(at + 1) % order.Length];
+            _sortAsc = Sorting.DefaultAscending(_sortKey);
+        }
+        if (keep is not null) _selectAfterRefresh = keep;
+        ShowFolder();
+    }
+
+    private string SortLine() => _sortKey switch
+    {
+        SortKey.Name => _sortAsc ? "sorted by name, A to Z" : "sorted by name, Z to A",
+        SortKey.Size => _sortAsc ? "sorted by size, smallest first" : "sorted by size, largest first",
+        SortKey.Items => _sortAsc ? "sorted by item count, fewest first" : "sorted by item count, most first",
+        SortKey.Modified => _sortAsc ? "sorted by modified time, oldest first" : "sorted by modified time, newest first",
+        _ => "sorted",
+    };
+
+    private string FilterLine(int matched)
+    {
+        if (_filter.Trim().Length == 0) return "";
+        var text = $" · {matched:N0} of {_node?.Children.Count ?? 0:N0} names match \"{_filter.Trim()}\"";
+        if (matched > 300) text += ", showing the first 300";
+        return text;
+    }
+
+    private void OpenFilter()
+    {
+        if (_view != "folder") return;
+        _filterBar.IsVisible = true;
+        _filterBox.Focus();
+        _filterBox.CaretIndex = _filterBox.Text?.Length ?? 0;
+    }
+
+    private void ClearFilter(bool releaseKeyboard)
+    {
+        _filter = "";
+        _filterSyncing = true;
+        _filterBox.Text = "";
+        _filterSyncing = false;
+        _filterBar.IsVisible = false;
+        if (releaseKeyboard) FocusManager?.ClearFocus();
+        if (_view == "folder" && _node is not null) ShowFolder();
+    }
+
+    private void OnFilterChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (_filterSyncing) return;
+        _filter = _filterBox.Text ?? "";
+        if (_view == "folder") ShowFolder();
+    }
+
+    private void OnFilterKey(object? sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Escape:
+                ClearFilter(releaseKeyboard: true);
+                e.Handled = true;
+                break;
+            case Key.Enter:
+                // The rows get the keyboard back, and the filter stays on: the heading
+                // line keeps saying so.
+                _filterBar.IsVisible = false;
+                FocusManager?.ClearFocus();
+                e.Handled = true;
+                break;
+            case Key.Up:
+            case Key.Down:
+                // Arrow keys belong to the rows even while the filter has the keyboard.
+                _filterBar.IsVisible = false;
+                FocusManager?.ClearFocus();
+                FolderKey(e);
+                e.Handled = true;
+                break;
+        }
     }
 
     private Control Row(string[] cells, bool header = false, bool selected = false, string? spoken = null)
