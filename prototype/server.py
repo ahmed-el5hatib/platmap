@@ -13,6 +13,7 @@ sys.path.insert(0, HERE)
 from scan import scan  # noqa: E402
 from dupes import find_duplicates  # noqa: E402
 
+CLI = os.path.join(HERE, "csharp", "Platmap.Cli", "bin", "Release", "net8.0", "Platmap.Cli.dll")
 CACHE = "/tmp/platmap-cache.json"
 DUPES = "/tmp/platmap-dupes.json"
 STATE = {"tree": None, "stats": None, "root": "/", "started": 0.0, "running": False,
@@ -79,6 +80,26 @@ def listing(path):
     return entries
 
 
+def run_cli(*args, timeout=180):
+    """The safety-critical path lives in the C# core. The interface never reimplements it."""
+    import subprocess
+    dotnet = os.path.expanduser("~/.dotnet/dotnet")
+    if not os.path.exists(dotnet):
+        dotnet = "dotnet"
+    cmd = [dotnet, CLI] + [str(a) for a in args]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError:
+        return {"error": "the core is not built; run dotnet build csharp/Platmap.Cli"}
+    except subprocess.TimeoutExpired:
+        return {"error": "the core timed out"}
+    out = proc.stdout.strip()
+    try:
+        return json.loads(out) if out else {"error": proc.stderr.strip() or "no output"}
+    except ValueError:
+        return {"error": proc.stderr.strip() or out[:400]}
+
+
 def run_dupes(root):
     with LOCK:
         STATE.update(dupesRunning=True, dupesMsg="starting", dupesRoot=root)
@@ -140,6 +161,25 @@ class Handler(SimpleHTTPRequestHandler):
             if rows is None:
                 return self._json({"error": "cannot read folder", "path": p}, 403)
             return self._json({"path": p, "entries": rows, "count": len(rows)})
+        if u.path == "/api/cleanup/plan":
+            root = parse_qs(u.query).get("root", [STATE["root"]])[0]
+            plan = run_cli("plan", root, "/tmp/platmap-plan.json")
+            return self._json(plan)
+        if u.path == "/api/cleanup/apply":
+            q = parse_qs(u.query)
+            root = q.get("root", [STATE["root"]])[0]
+            result = run_cli("apply", root, "/tmp/platmap-plan.json")
+            return self._json(result)
+        if u.path == "/api/bin":
+            root = parse_qs(u.query).get("root", [STATE["root"]])[0]
+            return self._json(run_cli("bin", root))
+        if u.path == "/api/bin/restore":
+            q = parse_qs(u.query)
+            root = q.get("root", [STATE["root"]])[0]
+            entry = q.get("id", [""])[0]
+            if not entry:
+                return self._json({"error": "id required"}, 400)
+            return self._json(run_cli("restore", root, entry))
         if u.path == "/api/duplicates":
             q = parse_qs(u.query)
             root = q.get("root", [STATE["root"]])[0]

@@ -7,8 +7,8 @@ rectangles where a tile's area is exactly the bytes it stands for, so the answer
 Windows is the target. The core is C# and runs on .NET 8; the interface you see below
 is a working prototype in the browser, and the WinUI 3 shell over the same core is next.
 
-**Nothing here deletes a file yet.** The journal and the bin that will make deletion
-safe are built and tested; no screen is wired to them.
+**Nothing here deletes a file.** Cleanup moves files into a bin inside the folder, every
+move is journalled before it happens, and Restore puts a file back where it came from.
 
 ![The storage map of /usr](docs/screenshots/map-light.png)
 
@@ -23,7 +23,8 @@ safe are built and tested; no screen is wired to them.
 | Folder view | working, sortable, drill-in |
 | Duplicate finder | working, 1,327 groups and 674.5 MB found on /usr |
 | Suggestion engine | working, read-only, rolls up to a few lines |
-| Journal and bin | built and tested, not wired to any screen |
+| Journal and bin | built and tested |
+| Cleanup screen | working: plan, confirm, move to the bin, restore |
 | WinUI 3 shell | next |
 
 ![The folder view](docs/screenshots/folder-view-light.png)
@@ -33,6 +34,15 @@ safe are built and tested; no screen is wired to them.
 ![Duplicates](docs/screenshots/duplicates-light.png)
 
 *Duplicates: 132,066 files walked, 33,651 hashed, 674.5 MB recoverable in 4.3 s.*
+
+![The cleanup screen](docs/screenshots/cleanup-before.png)
+
+*Cleanup: two extra copies, 57,500,000 bytes, each row naming the copy that is kept and
+the one that moves. The button arms itself and then confirms, inline.*
+
+![After the move](docs/screenshots/cleanup-after.png)
+
+*After: nothing left to propose, and the two files sitting in the bin with Restore on each.*
 
 Dark is the option, light is the default:
 
@@ -68,6 +78,11 @@ Requires the .NET 8 SDK.
 ```bash
 # the core and its tests
 dotnet test csharp/Platmap.Core.Tests/Platmap.Core.Tests.csproj
+
+# the safety path as a command line, which is what the interface calls
+dotnet run -c Release --project csharp/Platmap.Cli -- plan  /path/to/folder /tmp/plan.json
+dotnet run -c Release --project csharp/Platmap.Cli -- apply /path/to/folder /tmp/plan.json
+dotnet run -c Release --project csharp/Platmap.Cli -- bin   /path/to/folder
 
 # a check of the core against a real tree: walk, layout, duplicates, proposals
 dotnet run -c Release --project csharp/CoreCheck -- /usr

@@ -33,7 +33,7 @@
       <div class="navi"><span class="i">⌸</span>Snapshots</div>
       <div class="navi" id="navdupes"><span class="i">⧉</span>Duplicates<span class="badge" id="dupebadge"></span></div>
       <div class="navi"><span class="i">⌘</span>Organizer</div>
-      <div class="navi cleanup"><span class="i">✧</span>Cleanup</div>
+      <div class="navi cleanup" id="navcleanup"><span class="i">✧</span>Cleanup<span class="badge" id="cleanupbadge"></span></div>
       <div class="navi"><span class="i">↺</span>Undo journal</div>
       <div class="lbl" style="margin-top:14px">Drives</div>
       <div class="navi active" id="drivenav"><span class="i">▣</span><span id="drivelabel">/</span></div>
@@ -56,6 +56,20 @@
           <span data-s="mtime">Modified</span>
         </div>
         <div class="lbody" id="lbody"></div>
+      </div>
+
+      <div class="cleanupwrap" id="cleanupwrap" hidden>
+        <div class="dupehead">
+          <div><div class="big" id="cleantotal">—</div><div class="sub" id="cleansub">Reading what could go</div></div>
+          <div class="acts">
+            <span class="btn" id="cleanplan">Review</span>
+            <span class="btn primary" id="cleanapply" hidden>Move to the bin</span>
+          </div>
+        </div>
+        <div class="dupelist" id="cleanlist"></div>
+        <div class="binhead" id="binhead" hidden><b id="bintitle">In the bin</b><span id="binsub"></span></div>
+        <div class="dupelist" id="binlist" style="max-height:38%"></div>
+        <div class="safe" id="cleansafe"><b>Nothing leaves the disk.</b> Files move into a bin inside this folder, and every move is written to a journal before it happens. Restore puts them back exactly where they were.</div>
       </div>
 
       <div class="dupeswrap" id="dupeswrap" hidden>
@@ -237,6 +251,96 @@ document.getElementById('duperun').onclick=async()=>{
   pollDupes();
 };
 
+/* ---------------- cleanup ---------------- */
+let CLEAN=null, CLEANARMED=false;
+
+async function loadCleanup(){
+  const root=(NODE&&NODE.path)||'/';
+  document.getElementById('cleantotal').textContent='Reading what could go…';
+  document.getElementById('cleanapply').hidden=true;
+  const r=await fetch('/api/cleanup/plan?root='+encodeURIComponent(root));
+  const d=await r.json();
+  if(d.error){document.getElementById('cleantotal').textContent='Could not read';document.getElementById('cleansub').textContent=d.error;return;}
+  CLEAN=d;
+  const n=d.actionable||0;
+  document.getElementById('cleantotal').textContent=n?`${human(d.bytes)} could go to the bin`:'Nothing to propose';
+  document.getElementById('cleansub').textContent=n
+    ? `${n} extra cop${n===1?'y':'ies'} across ${d.duplicateGroups} duplicate groups · ${d.scanned.files.toLocaleString()} files scanned in ${d.scanned.seconds} s · every file is re-checked before it moves`
+    : 'No duplicate groups in this folder.';
+  document.getElementById('cleanupbadge').textContent=n?n:'';
+  document.getElementById('cleanapply').hidden=!n;
+  document.getElementById('cleanapply').textContent=`Move ${n} files to the bin`;
+  document.getElementById('cleanapply').className='btn primary';
+  CLEANARMED=false;
+  renderClean();
+  loadBin(root);
+}
+
+async function loadBin(root){
+  const r=await fetch('/api/bin?root='+encodeURIComponent(root));
+  const d=await r.json();
+  const head=document.getElementById('binhead'), list=document.getElementById('binlist');
+  if(d.error||!d.entries||!d.entries.length){head.hidden=true;list.innerHTML='';return;}
+  head.hidden=false;
+  document.getElementById('bintitle').textContent=`In the bin: ${d.entries.length} file${d.entries.length===1?'':'s'}, ${human(d.bytes)}`;
+  document.getElementById('binsub').textContent='Nothing is deleted. Restore puts a file back where it came from.';
+  list.innerHTML=d.entries.map(e=>`<div class="dgroup open"><div class="top" style="cursor:default">
+      <span class="sz">${human(e.bytes)}</span>
+      <span class="cnt">${esc(e.original)}</span>
+      <span class="free"><span class="btn" data-restore="${esc(e.id)}">Restore</span></span></div></div>`).join('');
+  [...list.querySelectorAll('[data-restore]')].forEach(b=>{
+    b.onclick=async(ev)=>{
+      ev.stopPropagation();
+      const id=b.dataset.restore;
+      b.textContent='Restoring…';
+      const res=await fetch('/api/bin/restore?root='+encodeURIComponent(root)+'&id='+encodeURIComponent(id));
+      const out=await res.json();
+      if(out.error){b.textContent='Refused';b.title=out.error;return;}
+      loadBin(root);
+    };
+  });
+}
+function renderClean(){
+  const list=document.getElementById('cleanlist');
+  if(!CLEAN||!CLEAN.items){list.innerHTML='';return;}
+  list.innerHTML=CLEAN.items.map((it,i)=>`<div class="dgroup open">
+     <div class="top" style="cursor:default">
+       <span class="sz">${human(it.bytes)}</span>
+       <span class="cnt">${esc(it.reason)}</span>
+       <span class="free">${esc(it.path.split('/').slice(-1)[0])}</span>
+     </div>
+     <div class="paths" style="display:flex">
+       <div class="path"><span class="tag">kept</span><span class="p">${esc(it.reason.replace('duplicate of ',''))}</span></div>
+       <div class="path"><span class="tag">moves</span><span class="p">${esc(it.path)}</span></div>
+     </div>
+   </div>`).join('');
+}
+document.getElementById('cleanplan').onclick=()=>loadCleanup();
+document.getElementById('cleanapply').onclick=async()=>{
+  const btn=document.getElementById('cleanapply');
+  if(!CLEANARMED){
+    CLEANARMED=true;
+    btn.textContent=`Confirm: move ${CLEAN.actionable} files (${human(CLEAN.bytes)})`;
+    btn.className='btn danger';
+    return;
+  }
+  btn.textContent='Moving…';
+  const root=(NODE&&NODE.path)||'/';
+  const r=await fetch('/api/cleanup/apply?root='+encodeURIComponent(root));
+  const d=await r.json();
+  btn.hidden=true;
+  document.getElementById('cleantotal').textContent=d.error?('Failed: '+d.error):`${human(d.bytes)} moved to the bin`;
+  document.getElementById('cleansub').textContent=d.error?d.error:`${d.moved.length} files moved, ${d.refused.length} refused. Nothing was deleted: open the bin to put anything back.`;
+  document.getElementById('cleanlist').innerHTML=(d.moved||[]).map(m=>`<div class="dgroup open"><div class="top" style="cursor:default">
+      <span class="sz">${human(m.bytes)}</span><span class="cnt">moved to the bin</span>
+      <span class="free" style="color:var(--green)">${esc(m.entry)}</span></div>
+      <div class="paths" style="display:flex"><div class="path"><span class="tag">from</span><span class="p">${esc(m.path)}</span></div></div></div>`).join('')
+    + (d.refused||[]).map(x=>`<div class="dgroup open"><div class="top" style="cursor:default">
+      <span class="sz" style="color:var(--red)">refused</span><span class="cnt">${esc(x.reason)}</span></div>
+      <div class="paths" style="display:flex"><div class="path"><span class="tag">left</span><span class="p">${esc(x.path)}</span></div></div></div>`).join('');
+  CLEANARMED=false;
+};
+
 /* ---------------- views ---------------- */
 function setView(v){
   VIEW=v;
@@ -244,22 +348,27 @@ function setView(v){
   body.className='body view-'+v;
   body.style.gridTemplateColumns=(v==='map')?'214px 1fr 380px':'214px 1fr';
   document.querySelector('.panel').hidden=(v!=='map');
-  const mapOn=v==='map', listOn=v==='list', dupesOn=v==='dupes';
+  document.getElementById('appbody').style.gridTemplateColumns=(v==='map')?'214px 1fr 380px':'214px 1fr';
+  const mapOn=v==='map', listOn=v==='list', dupesOn=v==='dupes', cleanOn=v==='cleanup';
   document.getElementById('mapwrap').hidden=!mapOn;
   document.getElementById('listwrap').hidden=!listOn;
   document.getElementById('dupeswrap').hidden=!dupesOn;
-  document.getElementById('viewseg').hidden=dupesOn;
-  document.getElementById('mainh').textContent=dupesOn?'Duplicates':(listOn?'Folder view':'Storage map');
+  document.getElementById('cleanupwrap').hidden=!cleanOn;
+  document.getElementById('viewseg').hidden=dupesOn||cleanOn;
+  document.getElementById('mainh').textContent=cleanOn?'Cleanup':(dupesOn?'Duplicates':(listOn?'Folder view':'Storage map'));
   document.querySelectorAll('#viewseg div').forEach(d=>d.classList.toggle('on',d.dataset.v===v));
-  document.getElementById('navmap').classList.toggle('active',!dupesOn);
+  document.getElementById('navmap').classList.toggle('active',!dupesOn&&!cleanOn);
   document.getElementById('navdupes').classList.toggle('active',dupesOn);
+  document.getElementById('navcleanup').classList.toggle('active',cleanOn);
   if(mapOn)draw();
   if(listOn)loadList();
   if(dupesOn){clearTimeout(DUPETIMER);pollDupes();}
+  if(cleanOn)loadCleanup();
 }
 document.getElementById('viewseg').onclick=e=>{const v=e.target.dataset.v;if(v)setView(v);};
 document.getElementById('navmap').onclick=()=>setView('map');
 document.getElementById('navdupes').onclick=()=>setView('dupes');
+document.getElementById('navcleanup').onclick=()=>setView('cleanup');
 
 /* ---------------- navigation ---------------- */
 function drill(path){
