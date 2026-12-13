@@ -4,6 +4,25 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Whole-machine index and search, in the core.** Every file's name, folder,
+  size and modified time in one index that saves to a single file and loads
+  without a rescan. On a real tree: 132,828 files indexed in 1.41 s including the
+  scan, an 11.3 MB index file, and queries answered in 31-60 ms. Ranking prefers
+  an exact name, then a prefix, then a word inside the name, then a substring, and
+  only then the folder path. Several words must all appear, and a match only in the
+  folder path is dropped when the query has more than one word.
+- `Platmap.Cli index <root> <out.idx>` and `Platmap.Cli search <idx> "<query>"`.
+
+### Known limits
+
+- Search is a linear scan: 31-60 ms at 132,828 files, roughly a second at three
+  million. A token index is the next slice.
+- Not wired into the window yet.
+
 ## [0.1.1] - 2026-12-13
 
 Native desktop build. The interface is an Avalonia window, not a browser page: no
