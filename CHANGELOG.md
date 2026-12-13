@@ -16,6 +16,12 @@ All notable changes to this project are recorded here. The format follows
   half-written file. A settings file that cannot be read is renamed aside (never
   deleted), the app starts on the defaults, and it says so. Values outside the usable
   range are brought back rather than obeyed.
+- **First run, and what happens when a folder cannot be read.** On a first launch the
+  map carries a short note saying what the app does, that nothing is deleted, how to
+  search, and where the settings and the log live; Got it dismisses it for good and
+  records that in the settings file. A folder the walk was refused shows as a card
+  above the map naming it ("1 folder could not be read, so its size is missing from
+  this map"), and every refused folder is written to the log.
 - **A settings screen, and protected folders that actually hold.** The window shows
   the settings file it is using, edits the start folder, the result count and the log
   level, and adds or removes protected and excluded folders, with a Save that reports
@@ -31,6 +37,9 @@ All notable changes to this project are recorded here. The format follows
   clamped, duplicates dropped, log lines and levels, rotation, and an unwritable log.
 
 Measured on /usr: scan logged at 1.20 s for 132,828 files, index built in 0.14 s.
+Verified on Linux: pressing Got it removed the note, set `firstRunDone` in
+settings.json and logged it; a folder with no read permission produced the card and a
+WARN line in the log. Screenshot: `docs/screenshots/first-run-light.png`.
 Saving from the screen wrote the file and logged it (`settings saved: 1 protected,
 0 excluded, 120 results, log level info`); screenshot in
 `docs/screenshots/settings-light.png`.

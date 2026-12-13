@@ -29,6 +29,7 @@ public class SettingsTests : IDisposable
         Assert.Equal("info", settings.LogLevel);
         Assert.Empty(settings.Protected);
         Assert.Null(settings.LoadWarning);
+        Assert.False(settings.FirstRunDone);
     }
 
     [Fact]
@@ -39,6 +40,7 @@ public class SettingsTests : IDisposable
             StartFolder = "/home/someone",
             SearchResults = 50,
             LogLevel = "warn",
+            FirstRunDone = true,
             Protected = { "/home/someone/photos" },
             Excluded = { "/home/someone/cache" },
         };
@@ -50,6 +52,7 @@ public class SettingsTests : IDisposable
         Assert.Equal("warn", read.LogLevel);
         Assert.Contains("/home/someone/photos", read.Protected);
         Assert.Contains("/home/someone/cache", read.Excluded);
+        Assert.True(read.FirstRunDone);
     }
 
     [Fact]
