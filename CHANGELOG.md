@@ -8,6 +8,11 @@ All notable changes to this project are recorded here. The format follows
 
 Nothing yet.
 
+## [0.1.6] - 2026-12-14
+
+Details for the selected row, emptying the bin, folders-first ordering and the list keys.
+See [docs/RELEASE-0.1.6.md](docs/RELEASE-0.1.6.md).
+
 ## [0.1.5] - 2026-12-14
 
 Copy, cut and paste between folders; the folder list is the whole folder, read from disk;
