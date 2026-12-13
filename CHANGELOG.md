@@ -6,6 +6,21 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **An empty folder is in the list.** The walk dropped any folder with nothing in it, so a
+  folder you had just made disappeared the moment it was created, and there was no way to
+  put anything into it: you could make `reports`, and then it was not there to open. Empty
+  folders are listed now, with 0 bytes and 0 items, and they draw no tile on the map
+  because they hold no bytes. Found while testing copy and paste, which could not paste
+  into a folder that had just been made.
+
+- **Enter on an empty folder goes into it.** Enter decided "folder or file" by whether the
+  row had children, so an empty folder was handed to the system to open instead of being
+  walked into; the same test decided a double click on the map. Both ask whether the row
+  is a file now. After Ctrl+Shift+N the new folder is also the row that is selected, so
+  Enter and Ctrl+V act on it straight away.
+
 ### Added
 
 - **Copy, cut and paste between folders.** Ctrl+C holds the picked rows, Ctrl+X holds

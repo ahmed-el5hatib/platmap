@@ -106,7 +106,9 @@ public static class Walker
         foreach (var sub in rec.Subdirs)
         {
             if (!dirs.TryGetValue(sub, out var child)) continue;
-            if (child.FileBytes == 0 && child.Subdirs.Count == 0 && !child.Denied) continue;
+            // A folder with nothing in it still belongs in the list: it is a place you can
+            // go into and paste into, and a folder you have just made is exactly that. It
+            // draws no tile on the map because it has no bytes, which is honest.
             kids.Add(Build(child, dirs, opt, depth + 1));
         }
         foreach (var (name, size) in rec.TopFiles)

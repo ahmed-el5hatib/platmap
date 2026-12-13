@@ -104,4 +104,33 @@ public class WalkerTests : IDisposable
     {
         Assert.Throws<DirectoryNotFoundException>(() => Walker.Scan(Path.Combine(_root, "nope")));
     }
+
+    [Fact]
+    public void AnEmptyFolderIsStillInTheList()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "empty"));
+        Make("file.bin", 100);
+
+        var result = Walker.Scan(_root, new ScanOptions { Threads = 2 });
+
+        var empty = result.Root.Children.FirstOrDefault(c => c.Name == "empty");
+        Assert.NotNull(empty);
+        Assert.Equal(0, empty!.Bytes);
+        Assert.Equal(0, empty.ItemCount);
+        Assert.False(empty.IsFile);
+    }
+
+    [Fact]
+    public void AFolderHoldingOnlyAnEmptyFolderIsInTheListToo()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "outer", "inner"));
+
+        var result = Walker.Scan(_root, new ScanOptions { Threads = 2 });
+
+        var outer = result.Root.Children.FirstOrDefault(c => c.Name == "outer");
+        Assert.NotNull(outer);
+        Assert.Equal(0, outer!.Bytes);
+        Assert.Equal(1, outer.ItemCount);
+        Assert.Contains(outer.Children, c => c.Name == "inner");
+    }
 }

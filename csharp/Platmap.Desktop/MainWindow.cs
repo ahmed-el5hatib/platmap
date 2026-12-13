@@ -265,7 +265,7 @@ public sealed class MainWindow : Window
                 e.Handled = true;
                 break;
             case Key.Enter:
-                if (_mapSelected >= 0 && _mapSelected < _mapOrder.Count && _mapOrder[_mapSelected].Children.Count > 0)
+                if (_mapSelected >= 0 && _mapSelected < _mapOrder.Count && !_mapOrder[_mapSelected].IsFile)
                 {
                     _up.Push(_node!);
                     _node = _mapOrder[_mapSelected];
@@ -323,7 +323,7 @@ public sealed class MainWindow : Window
                 if (_folderSelected >= 0 && _folderSelected < _folderOrder.Count)
                 {
                     var chosen = _folderOrder[_folderSelected];
-                    if (chosen.Children.Count > 0) { _up.Push(_node!); _node = chosen; _folderSelected = -1; _folderPicked.Clear(); Remember(chosen.Path); ShowFolder(); }
+                    if (!chosen.IsFile) { _up.Push(_node!); _node = chosen; _folderSelected = -1; _folderPicked.Clear(); Remember(chosen.Path); ShowFolder(); }
                     else { var problem = OpenPath(chosen.Path); _status.Text = problem.Length == 0 ? "Opened " + chosen.Name : problem; }
                 }
                 e.Handled = true;
@@ -1572,14 +1572,14 @@ public sealed class MainWindow : Window
             };
             // A screen reader gets the same sentence a sighted person reads off the tile.
             AutomationProperties.SetName(box, $"{node.Name}, {Units.Human(node.Bytes)}, {(total > 0 ? node.Bytes / total * 100 : 0):0} percent of {_node?.Name ?? "this folder"}");
-            AutomationProperties.SetHelpText(box, node.Children.Count > 0 ? "Folder. Press Enter to open it." : "File.");
+            AutomationProperties.SetHelpText(box, node.IsFile ? "File." : "Folder. Press Enter to open it.");
             Canvas.SetLeft(box, tile.Rect.X);
             Canvas.SetTop(box, tile.Rect.Y);
             box.PointerPressed += (_, e) =>
             {
                 if (e.ClickCount >= 2)
                 {
-                    if (node.Children.Count > 0) { _up.Push(_node!); _node = node; _mapSelected = -1; ShowMap(); }
+                    if (!node.IsFile) { _up.Push(_node!); _node = node; _mapSelected = -1; ShowMap(); }
                 }
                 else if (_mapSelected != tile.Index)
                 {
@@ -1615,7 +1615,14 @@ public sealed class MainWindow : Window
         if (_selectAfterRefresh is { } want)
         {
             var at = _folderOrder.FindIndex(c => string.Equals(c.Path, want, StringComparison.Ordinal));
-            if (at >= 0) _folderSelected = at;
+            if (at >= 0)
+            {
+                // The row that just changed is the one you are looking at, so the pick
+                // follows it instead of staying on whatever was picked before.
+                _folderSelected = at;
+                _folderPicked.Clear();
+                _folderPicked.Add(want);
+            }
             _selectAfterRefresh = null;
         }
         if (_folderSelected >= _folderOrder.Count) _folderSelected = _folderOrder.Count - 1;
@@ -1653,7 +1660,7 @@ public sealed class MainWindow : Window
             {
                 if (e.ClickCount >= 2)
                 {
-                    if (c.Children.Count > 0) { _up.Push(_node!); _node = c; _folderSelected = -1; _folderPicked.Clear(); ShowFolder(); }
+                    if (!c.IsFile) { _up.Push(_node!); _node = c; _folderSelected = -1; _folderPicked.Clear(); ShowFolder(); }
                     else { var problem = OpenPath(c.Path); _status.Text = problem.Length == 0 ? "Opened " + c.Name : problem; }
                 }
                 else
