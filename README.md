@@ -31,7 +31,7 @@ move is journalled before it happens, and Restore puts a file back where it came
 | Read-only scanner | working, 132,828 files in 0.4 s on a Linux tree, ~325,000 files/s |
 | Treemap layout | working, area equals bytes, checked numerically |
 | Folder view | working, drill-in, Alt+Enter shows the selected row in full (path, kind, exact bytes, modified), every entry in the folder read from disk so nothing is hidden by the scan, empty folders listed rather than dropped, every column carrying its own gap, Enter or a double click opens a file with its own program, Delete moves it to the bin after a confirming second press, F2 renames, click a column heading to sort by name, size, item count or modified time, `/` narrows the rows to the names that contain what you type, and Ctrl or Shift with a click picks several rows to move to the bin in one batch |
-| Copy, cut and paste | working: Ctrl+C holds the picked rows, Ctrl+X holds them to move, Ctrl+V puts them into the folder on screen; a name that is already there stops it instead of overwriting, a folder copies with everything inside it, and every copy and move goes into the same journal as a delete |
+| Copy, cut and paste | working: Ctrl+C holds the picked rows, Ctrl+X holds them to move, Ctrl+V puts them into the folder on screen; a name that is already there stops it instead of overwriting, a folder copies with everything inside it, and every copy and move goes into the same journal as a delete; Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type, so a move does not need a walk to the destination first |
 | Go to a path | working: Ctrl+L opens a one-line box with the current folder in it, Enter jumps there; a path outside the folder being read becomes the new folder, a path to a file opens its folder with that file selected, and a path that does not exist says so and changes nothing |
 | Rename and new folder | working: F2 renames the selected row or search result and leaves the extension out of the selection, Ctrl+Shift+N makes a folder in the folder you are in, both are written to the journal before anything is touched, and a refused name says which rule it broke (empty, a separator, a name Windows keeps for a device) |
 | Duplicate finder | working, 1,327 groups and 674.5 MB found on /usr |
@@ -92,6 +92,12 @@ things.*
 *Alt+Enter on a row: the whole path, what kind of file it is, the exact byte count and when
 it last changed. A folder also says how much is inside it at every depth and how many things
 sit directly in it.*
+
+![Sending a file to a folder you type](docs/screenshots/transfer-to-light.png)
+
+*Ctrl+Shift+M with a row picked: the line says what will move and how big it is, and the
+box starts on the folder you are in. Type the destination and press Enter; the same journal
+and the same refusals as a paste.*
 
 ![Copying a file into another folder](docs/screenshots/copy-paste-light.png)
 

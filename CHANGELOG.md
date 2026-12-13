@@ -21,6 +21,15 @@ and an empty folder is listed and can be entered. See
 
 ### Added
 
+- **Send the picked rows to a folder you type.** Ctrl+Shift+C copies and Ctrl+Shift+M moves
+  the picked rows to a folder named in the one-line box, which starts on the folder you are
+  in and offers back the last destination used. Moving a file into a folder you are not
+  standing in is the common case, and it should not need walking there first. It goes
+  through the same `Transfers.To`, the same journal and the same refusals as a paste, and a
+  folder that does not exist is one sentence and nothing moves. Proven in the running app on
+  Linux: Ctrl+Shift+M on report.pdf, typed /tmp/demo6-dest, Enter, and the file moved; the
+  log reads `move: 1 of 1 items into /tmp/demo6-dest, 250000 bytes`.
+
 - **Alt+Enter shows what is on the selected row.** One card above the list with the whole
   path, what kind of file it is (its extension, or "File, no extension"), the exact byte
   count beside the readable size, and the modified time to the second. A folder adds how
