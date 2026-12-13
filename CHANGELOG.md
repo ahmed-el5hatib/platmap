@@ -8,16 +8,11 @@ All notable changes to this project are recorded here. The format follows
 
 Nothing yet.
 
-## [0.1.6] - 2026-12-14
+## [0.1.7] - 2026-12-14
 
-Details for the selected row, emptying the bin, folders-first ordering and the list keys.
-See [docs/RELEASE-0.1.6.md](docs/RELEASE-0.1.6.md).
-
-## [0.1.5] - 2026-12-14
-
-Copy, cut and paste between folders; the folder list is the whole folder, read from disk;
-and an empty folder is listed and can be entered. See
-[docs/RELEASE-0.1.5.md](docs/RELEASE-0.1.5.md).
+Recent folders in the sidebar, Ctrl+Z to put back the last move or rename, and
+Ctrl+Shift+C or Ctrl+Shift+M to send the picked rows to a folder you type. See
+[docs/RELEASE-0.1.7.md](docs/RELEASE-0.1.7.md).
 
 ### Added
 
@@ -49,6 +44,13 @@ and an empty folder is listed and can be entered. See
   Linux: Ctrl+Shift+M on report.pdf, typed /tmp/demo6-dest, Enter, and the file moved; the
   log reads `move: 1 of 1 items into /tmp/demo6-dest, 250000 bytes`.
 
+## [0.1.6] - 2026-12-14
+
+Details for the selected row, emptying the bin, folders-first ordering and the list keys.
+See [docs/RELEASE-0.1.6.md](docs/RELEASE-0.1.6.md).
+
+### Added
+
 - **Alt+Enter shows what is on the selected row.** One card above the list with the whole
   path, what kind of file it is (its extension, or "File, no extension"), the exact byte
   count beside the readable size, and the modified time to the second. A folder adds how
@@ -74,6 +76,14 @@ and an empty folder is listed and can be entered. See
   size without leaving the folder. Home and End jump to the first and last row, PageUp and
   PageDown move fifteen rows at a time, and all of them move the pick with the cursor. One
   new test: the folders-first setting survives a save and a load.
+
+## [0.1.5] - 2026-12-14
+
+Copy, cut and paste between folders; the folder list is the whole folder, read from disk;
+and an empty folder is listed and can be entered. See
+[docs/RELEASE-0.1.5.md](docs/RELEASE-0.1.5.md).
+
+### Added
 
 - **The folder list is the whole folder.** The list used to come from the scan, and the
   scan keeps only a folder's largest twelve files and at most four hundred children so a
