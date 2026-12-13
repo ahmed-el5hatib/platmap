@@ -16,6 +16,13 @@ All notable changes to this project are recorded here. The format follows
   half-written file. A settings file that cannot be read is renamed aside (never
   deleted), the app starts on the defaults, and it says so. Values outside the usable
   range are brought back rather than obeyed.
+- **A folder that cannot be read says so.** A path that does not exist, or a walk that
+  throws, used to leave the window saying "Reading ..." for ever with an empty header.
+  Now it says "Cannot read this folder", names the path and the reason, and offers the
+  way out: type another folder and read it, try again, or open settings. The sidebar
+  says nothing was read, and the reason goes to the log. Verified on Linux: a missing
+  path showed the card and a WARN in the log; typing /usr into its box and pressing
+  "Read this folder" scanned it in 1.25 s and drew the map.
 - **Keyboard for the map and the folder view.** Arrows move a selection (an accent
   outline on a tile, a tinted row in the list), Enter goes into the selected folder,
   Backspace comes back out, and clicking a tile or a row selects it. The keys are
