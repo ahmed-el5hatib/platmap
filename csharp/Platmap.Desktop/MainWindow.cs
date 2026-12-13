@@ -69,6 +69,10 @@ public sealed class MainWindow : Window
     // Alt+Enter: what is actually on the selected row, in one card above the list.
     private bool _showDetails;
 
+    // The folders you have been in, newest first, in the sidebar. Filled from the same
+    // trail Alt+Left walks, so there is one record of where you have been.
+    private readonly StackPanel _recentList = new() { Spacing = 0 };
+
     // Where the last copy or move was sent, offered again next time. Moving a file to a
     // folder you are not standing in is the common case, and it should not need a trip.
     private string? _lastTransferTo;
@@ -491,6 +495,8 @@ public sealed class MainWindow : Window
         stack.Children.Add(Nav("Duplicates", () => ShowDuplicates()));
         stack.Children.Add(Nav("Cleanup", () => ShowCleanup()));
         stack.Children.Add(Nav("Settings", () => ShowSettings()));
+        stack.Children.Add(new TextBlock { Text = "RECENT", FontSize = 10, Foreground = Dim2, Margin = new Thickness(6, 20, 0, 6) });
+        stack.Children.Add(_recentList);
         stack.Children.Add(new TextBlock { Text = "WHAT CHANGES", FontSize = 10, Foreground = Dim2, Margin = new Thickness(6, 20, 0, 6) });
         stack.Children.Add(new TextBlock
         {
@@ -1039,6 +1045,45 @@ public sealed class MainWindow : Window
         _trail.Add(full);
         if (_trail.Count > 200) _trail.RemoveAt(0);
         _trailAt = _trail.Count - 1;
+        RefreshRecent();
+    }
+
+    /// <summary>Up to six folders you were in, newest first, one click away.</summary>
+    private void RefreshRecent()
+    {
+        _recentList.Children.Clear();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int shown = 0;
+        for (int i = _trail.Count - 1; i >= 0 && shown < 6; i--)
+        {
+            var path = _trail[i];
+            if (string.Equals(path, _node?.Path?.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)) continue;
+            if (!seen.Add(path)) continue;
+            var name = Path.GetFileName(path);
+            if (string.IsNullOrEmpty(name)) name = path;
+            var button = new Button
+            {
+                Content = new StackPanel
+                {
+                    Children =
+                    {
+                        new TextBlock { Text = name, FontSize = 12.5, Foreground = TextBrush, TextTrimming = TextTrimming.CharacterEllipsis },
+                        new TextBlock { Text = path, FontSize = 10.5, Foreground = Dim2, TextTrimming = TextTrimming.CharacterEllipsis },
+                    },
+                },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(10, 5),
+            };
+            AutomationProperties.SetName(button, "Go to " + path);
+            button.Click += (_, _) => GoTo(path);
+            _recentList.Children.Add(button);
+            shown++;
+        }
+        if (shown == 0)
+            _recentList.Children.Add(new TextBlock { Text = "Nothing yet", FontSize = 11, Foreground = Dim2, Margin = new Thickness(10, 2, 0, 0) });
     }
 
     private void WalkTrail(int delta)
