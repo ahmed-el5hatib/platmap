@@ -11,16 +11,32 @@ All notable changes to this project are recorded here. The format follows
 - **Whole-machine index and search, in the core.** Every file's name, folder,
   size and modified time in one index that saves to a single file and loads
   without a rescan. On a real tree: 132,828 files indexed in 1.41 s including the
-  scan, an 11.3 MB index file, and queries answered in 31-60 ms. Ranking prefers
+  scan, a 17.4 MB index file, and queries answered in 3-6 ms. Ranking prefers
   an exact name, then a prefix, then a word inside the name, then a substring, and
   only then the folder path. Several words must all appear, and a match only in the
   folder path is dropped when the query has more than one word.
+- **A word index under the search.** Each file contributes the words in its path;
+  a query word is matched against the dictionary of words (a few hundred thousand)
+  instead of against every file, so only the files holding a matching word are
+  scored. Words match anywhere inside a word, so "photo" still finds
+  "myphoto.jpg". A word that appears in more than a tenth of the drive, a query
+  shorter than two characters, or a query carrying a separator ("usr/lib") falls
+  back to the plain scan, which keeps the answers identical.
 - `Platmap.Cli index <root> <out.idx>` and `Platmap.Cli search <idx> "<query>"`.
+  `--scan` forces the plain scan so the two paths can be compared.
+
+### Changed
+
+- The index file is now format 3, carrying the word dictionary: 17.4 MB instead
+  of 11.3 MB on the same tree, and it loads in 90 ms instead of 65 ms. Format 2
+  files still load; they rebuild the word index on load.
 
 ### Known limits
 
-- Search is a linear scan: 31-60 ms at 132,828 files, roughly a second at three
-  million. A token index is the next slice.
+- Search is still measured on one core: a selective word answers in 3-6 ms, a
+  word common enough to match most of the drive in about 60 ms, the same as the
+  scan. On a machine with more cores the scan gets faster too; that has not been
+  measured.
 - Not wired into the window yet.
 
 ## [0.1.1] - 2026-12-13
