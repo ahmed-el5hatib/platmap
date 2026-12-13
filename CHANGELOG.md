@@ -16,6 +16,14 @@ All notable changes to this project are recorded here. The format follows
   half-written file. A settings file that cannot be read is renamed aside (never
   deleted), the app starts on the defaults, and it says so. Values outside the usable
   range are brought back rather than obeyed.
+- **The index is kept between runs.** It is saved to the app's own folder (one file per
+  folder indexed, 17.4 MB for 132,828 files) and loaded on the next start, so search
+  works before the scan has finished. Measured on /usr, one core: cold start scans and
+  builds in 1.27 s then saves in 40 ms; a warm start loads the same index in 194 ms and
+  the search answers while the scan is still running. The window also says how fresh
+  the index is ("index from 19:49:45"). A missing or damaged index file is ignored, and
+  a save writes a temporary file and moves it into place, so a crash cannot leave a
+  half-written index. Six new tests (100 in total).
 - **A folder that cannot be read says so.** A path that does not exist, or a walk that
   throws, used to leave the window saying "Reading ..." for ever with an empty header.
   Now it says "Cannot read this folder", names the path and the reason, and offers the
