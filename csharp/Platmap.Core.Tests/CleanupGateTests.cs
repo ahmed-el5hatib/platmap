@@ -221,3 +221,47 @@ public class CleanupGateTests : IDisposable
         Assert.Equal(99, new FileInfo(path).Length);
     }
 }
+
+public class BinExclusionTests : IDisposable
+{
+    private readonly string _root;
+
+    public BinExclusionTests()
+    {
+        _root = Path.Combine(Path.GetTempPath(), "platmap-binex-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_root);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, true); } catch { }
+    }
+
+    private string Make(string relative, byte[] content)
+    {
+        var path = Path.Combine(_root, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, content);
+        return path;
+    }
+
+    [Fact]
+    public void FilesInTheBinAreNeverProposedAgain()
+    {
+        var content = Enumerable.Repeat((byte)3, 20_000).ToArray();
+        var keep = Make("keep.bin", content);
+        File.SetLastWriteTimeUtc(keep, DateTime.UtcNow.AddDays(-30));
+        Make("copy.bin", content);
+
+        var bin = new Bin(_root);
+        var first = CleanupPlan.FromDuplicates(DuplicateFinder.Find(_root));
+        Assert.Single(first.Items);
+        var moved = Assert.Single(bin.Execute(first));
+        Assert.True(moved.Moved);
+
+        // The bin now holds a copy of the kept file. It must not come back as a proposal.
+        var second = CleanupPlan.FromDuplicates(DuplicateFinder.Find(_root));
+        Assert.Empty(second.Items);
+        Assert.Single(bin.Entries());
+    }
+}

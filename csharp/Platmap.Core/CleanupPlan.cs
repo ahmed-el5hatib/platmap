@@ -13,13 +13,17 @@ public sealed class CleanupPlan
     public IReadOnlyList<string> Skipped { get; init; } = Array.Empty<string>();
     public long Bytes => Items.Sum(i => i.Expected.Bytes);
 
-    public static CleanupPlan FromDuplicates(DupesResult dupes)
+    public static CleanupPlan FromDuplicates(DupesResult dupes, string binFolderName = ".platmap-bin")
     {
         var items = new List<CleanupItem>();
         var skipped = new List<string>();
 
         foreach (var group in dupes.Groups)
         {
+            // The bin holds copies on purpose. Proposing them again would move a file
+            // into the bin it is already in, and would count the same bytes twice.
+            if (group.Paths.Any(p => BinPathCheck.IsInBin(p, binFolderName))) continue;
+
             if (!group.Exact)
             {
                 skipped.Add($"group of {group.Paths.Count} files at {Units.Human(group.Bytes)} matched on a prefix only; not offered for cleanup");
@@ -58,6 +62,12 @@ public sealed class CleanupPlan
 }
 
 public sealed record MoveOutcome(string Path, bool Moved, string? Reason, BinEntry? Entry);
+
+internal static class BinPathCheck
+{
+    public static bool IsInBin(string path, string binFolderName) =>
+        path.Replace('\\', '/').Contains("/" + binFolderName + "/", StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>
 /// Which copy to keep. Oldest first, then the shortest path, then plain order, so
