@@ -244,3 +244,11 @@ html[data-theme="dark"] .cells{background-image:linear-gradient(to right,rgba(25
 .dgroup .path .tag{font-size:10px;padding:1px 5px;border-radius:4px;background:var(--chip);color:var(--dim2);flex:0 0 auto}
 .safe{font-size:11.5px;color:var(--dim);line-height:1.45}
 .safe b{color:var(--amber)}
+
+/* ---- cleanup ---- */
+.btn.primary{background:var(--accent);color:#fff;border-color:transparent}
+.btn.danger{background:var(--red);color:#fff;border-color:transparent}
+.cleanupwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.cleanupwrap .dupehead .big{font-size:19px}
+.binhead{display:flex;align-items:baseline;gap:10px;padding:2px 2px 0;font-size:13px;color:var(--text)}
+.binhead span{font-size:11.5px;color:var(--dim)}

@@ -35,10 +35,18 @@ can download and run.
 - 65 unit tests, plus a harness that kills the process mid-move on purpose and
   checks that nothing was lost.
 
+- **Cleanup screen.** Review what could go, see which copy is kept and which moves, arm
+  the button and confirm inline, then find the moved files in the bin with Restore on
+  each. The screen calls the core through `Platmap.Cli`, so the journal, the bin and the
+  four gates have exactly one implementation.
+- **The bin is excluded from its own scans.** Files already in the bin were coming back
+  as duplicate groups on the next plan; a regression test now plans, moves, re-plans and
+  asserts nothing is offered twice.
+
 ### Known gaps
 
 - No Windows build yet: the core runs and is tested on Linux, and the WinUI 3
   shell that will wrap it needs Windows to build.
 - The MFT reader for NTFS is designed but not written.
-- Nothing in the product calls the destructive path yet, and no screen can
-  delete anything.
+- No screen can delete anything: cleanup only moves files into the bin.
+- The cleanup screen runs in the Python prototype; the WinUI 3 version is next.
