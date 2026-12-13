@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0] - 2026-12-13
+
+First downloadable Windows build: unzip, double click `platmap.exe`, and the real
+screens open in your browser at a local address. It has not been launched on
+Windows yet; see [docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md) for exactly what
+has been run where.
+
 ## [Unreleased]
 
 Nothing installable yet. The core is a library with tests, and the interface
