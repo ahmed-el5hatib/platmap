@@ -59,6 +59,38 @@ public class IndexTests : IDisposable
     }
 
     [Fact]
+    public void IndexedSearchAgreesWithTheFullScan()
+    {
+        // The index must never quietly drop a match the plain scan would find.
+        Make("holiday/myphoto.jpg");
+        Make("photo.jpg");
+        Make("photos-of-egypt.jpg");
+        Make("deep/nested/photo.jpg");
+        Make("projects/python-3.11/notes.txt");
+        Make("projects/py-project/main.py");
+        Make("music/egyptian-nights.mp3");
+        Make("docs/annual-report.pdf");
+        Make("docs/annual-summary.pdf");
+        var index = Build();
+
+        foreach (var q in new[] { "photo", "py", "egypt", "report", "annual report", "python", "11", "mp3", "zzz" })
+        {
+            var indexed = index.Search(q, 100, useIndex: true).Select(h => h.Path).ToList();
+            var scanned = index.Search(q, 100, useIndex: false).Select(h => h.Path).ToList();
+            Assert.Equal(scanned, indexed);
+        }
+    }
+
+    [Fact]
+    public void IndexedSearchFindsTheWordInTheMiddleOfAName()
+    {
+        Make("holiday/myphoto.jpg");
+        var index = Build();
+        var hits = index.Search("photo", 10, useIndex: true).Select(h => Path.GetFileName(h.Path)).ToList();
+        Assert.Contains("myphoto.jpg", hits);
+    }
+
+    [Fact]
     public void EveryWordHasToAppear()
     {
         Make("docs/annual-report.pdf");
@@ -132,6 +164,25 @@ public class IndexTests : IDisposable
         Assert.Equal(
             index.Search("alpha").Select(h => h.Path),
             loaded.Search("alpha").Select(h => h.Path));
+    }
+
+    [Fact]
+    public void TheWordIndexSurvivesSaveAndLoad()
+    {
+        // A saved index must answer the same as the one just built, including
+        // matches in the middle of a name, without rebuilding anything on load.
+        Make("holiday/myphoto.jpg");
+        Make("photo.jpg");
+        Make("projects/notes.txt");
+        var index = Build();
+        var path = Path.Combine(_root, "index.bin");
+        index.Save(path);
+        var loaded = FileIndex.Load(path);
+
+        foreach (var q in new[] { "photo", "proj", "notes" })
+            Assert.Equal(
+                index.Search(q, 50, useIndex: true).Select(h => h.Path),
+                loaded.Search(q, 50, useIndex: true).Select(h => h.Path));
     }
 
     [Fact]
