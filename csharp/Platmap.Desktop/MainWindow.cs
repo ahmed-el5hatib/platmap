@@ -41,6 +41,11 @@ public sealed class MainWindow : Window
     // the root of the drive, which makes a rename feel like it lost their place.
     private string? _reopenPath;
     private string? _selectAfterRefresh;
+
+    // Where the person has been, so Alt+Left and Alt+Right walk back and forward the way
+    // a file manager does. Only folders they opened on purpose land here.
+    private readonly List<string> _trail = new();
+    private int _trailAt = -1;
     private readonly List<Node> _mapOrder = new();
     private int _mapSelected = -1;
     private readonly List<Node> _folderOrder = new();
@@ -154,6 +159,18 @@ public sealed class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Left && e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        {
+            WalkTrail(-1);
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Right && e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        {
+            WalkTrail(1);
+            e.Handled = true;
+            return;
+        }
         // A text field keeps its own keys, including the arrows and Enter.
         var focused = FocusManager?.GetFocusedElement();
         if (focused is TextBox box && !box.IsEffectivelyVisible) focused = null;   // a closed prompt must not keep the keys
@@ -232,13 +249,13 @@ public sealed class MainWindow : Window
                 if (_folderSelected >= 0 && _folderSelected < _folderOrder.Count)
                 {
                     var chosen = _folderOrder[_folderSelected];
-                    if (chosen.Children.Count > 0) { _up.Push(_node!); _node = chosen; _folderSelected = -1; ShowFolder(); }
+                    if (chosen.Children.Count > 0) { _up.Push(_node!); _node = chosen; _folderSelected = -1; Remember(chosen.Path); ShowFolder(); }
                     else { var problem = OpenPath(chosen.Path); _status.Text = problem.Length == 0 ? "Opened " + chosen.Name : problem; }
                 }
                 e.Handled = true;
                 break;
             case Key.Back:
-                if (_up.Count > 0) { _node = _up.Pop(); _folderSelected = -1; ShowFolder(); }
+                if (_up.Count > 0) { _node = _up.Pop(); _folderSelected = -1; Remember(_node.Path); ShowFolder(); }
                 e.Handled = true;
                 break;
             case Key.F2:
@@ -494,6 +511,7 @@ public sealed class MainWindow : Window
                         if (Program.DumpA11y) Dispatcher.UIThread.Post(() => DumpAccessibleNames("search"), DispatcherPriority.Background);
                     });
                 });
+                if (_trail.Count == 0) Remember(_root);
                 switch (_view)
                 {
                     case "folder": ShowFolder(); break;
@@ -858,6 +876,82 @@ public sealed class MainWindow : Window
         Ask("Go to folder", here.TrimEnd(Path.DirectorySeparatorChar), GoTo, whole: true);
     }
 
+    private void Remember(string path)
+    {
+        var full = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
+        if (_trailAt >= 0 && _trailAt < _trail.Count && string.Equals(_trail[_trailAt], full, StringComparison.OrdinalIgnoreCase)) return;
+        if (_trailAt + 1 < _trail.Count) _trail.RemoveRange(_trailAt + 1, _trail.Count - _trailAt - 1);
+        _trail.Add(full);
+        if (_trail.Count > 200) _trail.RemoveAt(0);
+        _trailAt = _trail.Count - 1;
+    }
+
+    private void WalkTrail(int delta)
+    {
+        if (_trail.Count == 0) return;
+        var at = _trailAt + delta;
+        if (at < 0)
+        {
+            Say("That is the first folder you opened.");
+            return;
+        }
+        if (at >= _trail.Count)
+        {
+            Say("That is the last folder you opened.");
+            return;
+        }
+        _trailAt = at;
+        NavigateTo(_trail[at], remember: false);
+    }
+
+    /// <summary>Open a folder, whether it is inside the drive being read or somewhere else.</summary>
+    private void NavigateTo(string folder, bool remember = true)
+    {
+        if (!Directory.Exists(folder))
+        {
+            Say("There is no folder at " + folder + ". Nothing changed.");
+            return;
+        }
+        if (Under(folder, _root))
+        {
+            var top = _scan?.Root ?? _node;
+            if (top is null)
+            {
+                Say("The disk is still being read. Try again in a moment.");
+                return;
+            }
+            var trail = Trail(top, folder);
+            if (trail.Count == 0)
+            {
+                Say("That folder is inside the drive but not in the map yet. Reading the disk again.");
+                _reopenPath = folder;
+                RefreshAfterChange();
+                return;
+            }
+            _node = trail[^1];
+            _up.Clear();
+            for (int i = 0; i < trail.Count - 1; i++) _up.Push(trail[i]);
+            _folderSelected = -1;
+            _view = "folder";
+            ShowFolder();
+            if (remember) Remember(folder);
+            Say("Went to " + folder + ".");
+            return;
+        }
+
+        _root = folder;
+        _node = null;
+        _up.Clear();
+        _folderSelected = -1;
+        _view = "folder";
+        Program.Log.Info("root changed from the window: " + folder);
+        // Not Say(): the scan's own line should replace this the moment it lands.
+        _status.Text = "Reading " + folder + " …";
+        _statusSticky = DateTime.MinValue;
+        if (remember) Remember(folder);
+        StartScan();
+    }
+
     private void GoTo(string typed)
     {
         var text = (typed ?? "").Trim().Trim('"');
@@ -886,42 +980,7 @@ public sealed class MainWindow : Window
         }
 
         if (isFile) _selectAfterRefresh = path;
-        if (Under(folder, _root))
-        {
-            var top = _scan?.Root ?? _node;
-            if (top is null)
-            {
-                Say("The disk is still being read. Try again in a moment.");
-                return;
-            }
-            var trail = Trail(top, folder);
-            if (trail.Count == 0)
-            {
-                Say("That folder is inside the drive but not in the map yet. Reading the disk again.");
-                _reopenPath = folder;
-                RefreshAfterChange();
-                return;
-            }
-            _node = trail[^1];
-            _up.Clear();
-            for (int i = 0; i < trail.Count - 1; i++) _up.Push(trail[i]);
-            _folderSelected = -1;
-            _view = "folder";
-            ShowFolder();
-            Say("Went to " + folder + ".");
-            return;
-        }
-
-        _root = folder;
-        _node = null;
-        _up.Clear();
-        _folderSelected = -1;
-        _view = "folder";
-        Program.Log.Info("root changed from the window: " + folder);
-        // Not Say(): the scan's own line should replace this the moment it lands.
-        _status.Text = "Reading " + folder + " …";
-        _statusSticky = DateTime.MinValue;
-        StartScan();
+        NavigateTo(folder);
     }
 
     /// <summary>True when a path is the same as, or sits inside, a folder.</summary>
@@ -1467,7 +1526,7 @@ public sealed class MainWindow : Window
             };
             rows.Children.Add(row);
         }
-        Scroll(rows, "Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Delete moves it to the bin");
+        Scroll(rows, "Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves it to the bin");
     }
 
     private Control Row(string[] cells, bool header = false, bool selected = false, string? spoken = null)

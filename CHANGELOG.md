@@ -8,6 +8,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **Back and forward.** Alt+Left and Alt+Right walk through the folders you opened, in
+  the order you opened them, the way a file manager does. A folder you reach by going up,
+  by a typed path or by drilling in lands in the same trail; going back and then opening
+  something new drops what was ahead, and the ends say "That is the first folder you
+  opened" instead of doing nothing.
 - **Go to a path.** Ctrl+L opens a one-line box holding the folder you are in; type a
   path, press Enter. A folder inside the drive being read is opened where it stands; a
   path outside it becomes the new folder and the disk is read from there; a path to a
