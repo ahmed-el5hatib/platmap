@@ -25,7 +25,7 @@ public sealed class MainWindow : Window
     private static readonly IBrush Red = Solid("#c8382f");
     private static readonly IBrush MapBg = Solid("#f3f6f9");
 
-    private readonly string _root;
+    private string _root;
     private ScanResult? _scan;
     private FileIndex? _index;
     private TextBox? _searchBox;
@@ -235,12 +235,28 @@ public sealed class MainWindow : Window
 
     private void StartScan()
     {
+        if (!Directory.Exists(_root))
+        {
+            Program.Log.Warn("cannot read " + _root + ": the folder does not exist");
+            ShowScanError("That folder does not exist", "Check the path, or pick another folder below.");
+            return;
+        }
         var sw = Stopwatch.StartNew();
         Task.Run(() =>
         {
             var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.Combine(_root, ".platmap-bin") };
             foreach (var excluded in Program.Settings.Excluded) skip.Add(excluded);
-            var scan = Walker.Scan(_root, new ScanOptions { CollectFiles = true, Skip = skip });
+            ScanResult scan;
+            try
+            {
+                scan = Walker.Scan(_root, new ScanOptions { CollectFiles = true, Skip = skip });
+            }
+            catch (Exception ex)
+            {
+                Program.Log.Error("cannot read " + _root, ex);
+                Dispatcher.UIThread.Post(() => ShowScanError(ex.Message, "The walk stopped before it could measure anything. The reason is in the log."));
+                return;
+            }
             Dispatcher.UIThread.Post(() =>
             {
                 _scan = scan;
@@ -689,6 +705,56 @@ public sealed class MainWindow : Window
             _content.Children.Add(grid);
         }
         Dispatcher.UIThread.Post(() => DrawMap(canvas), DispatcherPriority.Loaded);
+    }
+
+    /// <summary>
+    /// What the window shows when the folder cannot be read at all: the reason, the path
+    /// it tried, and the two ways out. No empty map pretending everything is fine.
+    /// </summary>
+    private void ShowScanError(string reason, string hint)
+    {
+        _headline.Text = "Cannot read this folder";
+        _meta.Text = _root;
+        _status.Text = "Nothing was read. Nothing was changed.";
+        _stats.Text = "Nothing read\n" + _root;
+
+        var card = new Border
+        {
+            Background = Panel,
+            BorderBrush = Line,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(22, 20),
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        var stack = new StackPanel { Spacing = 10 };
+        stack.Children.Add(new TextBlock { Text = reason, FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = TextBrush, TextWrapping = TextWrapping.Wrap });
+        stack.Children.Add(new TextBlock { Text = _root, FontSize = 13, Foreground = Dim, TextWrapping = TextWrapping.Wrap });
+        stack.Children.Add(new TextBlock { Text = hint, FontSize = 12.5, Foreground = Dim2, TextWrapping = TextWrapping.Wrap, MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left });
+
+        var path = new TextBox { Text = _root, FontSize = 13, Width = 520, HorizontalAlignment = HorizontalAlignment.Left };
+        var open = new Button { Content = "Read this folder", Background = Accent, Foreground = Brushes.White, Padding = new Thickness(14, 7), CornerRadius = new CornerRadius(7) };
+        open.Click += (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(path.Text)) return;
+            _root = Path.GetFullPath(path.Text!.Trim());
+            _scan = null;
+            _node = null;
+            _index = null;
+            _up.Clear();
+            Program.Log.Info("reading " + _root + " after a failed start");
+            StartScan();
+        };
+        var retry = new Button { Content = "Try again", Padding = new Thickness(14, 7), CornerRadius = new CornerRadius(7) };
+        retry.Click += (_, _) => StartScan();
+        var settings = new Button { Content = "Open settings", Padding = new Thickness(14, 7), CornerRadius = new CornerRadius(7) };
+        settings.Click += (_, _) => ShowSettings();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { open, retry, settings } };
+        stack.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { path, buttons } });
+        card.Child = stack;
+
+        _content.Children.Clear();
+        _content.Children.Add(card);
     }
 
     private Control FirstRunCard()
