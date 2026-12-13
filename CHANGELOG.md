@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.1.4] - 2026-12-13
+
+Open a file, delete to the bin, rename and new folder, go to a path, back and forward,
+sort and filter, and picking several rows at once. See
+[docs/RELEASE-0.1.4.md](docs/RELEASE-0.1.4.md).
+
 ### Added
 
 - **Pick several rows and move them together.** Ctrl with a click adds a row to the
