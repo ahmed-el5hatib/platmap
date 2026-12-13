@@ -1604,7 +1604,16 @@ public sealed class MainWindow : Window
             if (_filter.Length > 0) { ClearFilter(releaseKeyboard: false); return; }
         }
 
-        var matching = Filtering.ByName(_node.Children, _filter);
+        // The list comes from the folder itself, not from the scan: the scan keeps only a
+        // folder's largest files so a big drive fits in memory, and a list that hides
+        // files is not a file manager.
+        var known = new Dictionary<string, Node>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in _node.Children) known[c.Path] = c;
+        var listing = FolderListing.Read(_node.Path, known);
+        if (!listing.Ok) Say(listing.Problem);
+        var source = listing.Ok ? listing.Entries : _node.Children;
+
+        var matching = Filtering.ByName(source, _filter);
         var ordered = Sorting.Order(matching, _sortKey, _sortAsc);
         _folderOrder.Clear();
         _folderOrder.AddRange(ordered.Take(300));
@@ -1629,8 +1638,8 @@ public sealed class MainWindow : Window
         if (_folderPicked.Count == 0 && _folderSelected >= 0 && _folderSelected < _folderOrder.Count)
             _folderPicked.Add(_folderOrder[_folderSelected].Path);
 
-        _meta.Text = $"{_node.Path} · {Units.Human(_node.Bytes)} · {_node.ItemCount} items · {SortLine()}{FilterLine(matching.Count)}{PickedLine()}";
-        _filterCount.Text = _filter.Trim().Length == 0 ? "" : $"{matching.Count:N0} of {_node.Children.Count:N0}";
+        _meta.Text = $"{_node.Path} · {Units.Human(_node.Bytes)} · {source.Count:N0} items · {SortLine()}{FilterLine(matching.Count)}{PickedLine()}";
+        _filterCount.Text = _filter.Trim().Length == 0 ? "" : $"{matching.Count:N0} of {source.Count:N0}";
 
         var rows = new StackPanel { Spacing = 0 };
         rows.Children.Add(FolderHeader());
@@ -1650,11 +1659,11 @@ public sealed class MainWindow : Window
         {
             bool selected = _folderPicked.Contains(c.Path);
             var name = c.Name;
-            var size = Units.Human(c.Bytes);
-            var share = c.Bytes / total * 100;
+            var size = c.BytesKnown ? Units.Human(c.Bytes) : "—";
+            var share = c.BytesKnown ? c.Bytes / total * 100 : 0;
             var items = c.IsFile ? "—" : c.ItemCount.ToString("N0");
             var when = c.Modified?.LocalDateTime.ToString("yyyy-MM-dd HH:mm") ?? "—";
-            var row = Row(new[] { name, size, share.ToString("0.0") + "%", items, when }, selected: selected,
+            var row = Row(new[] { name, size, c.BytesKnown ? share.ToString("0.0") + "%" : "—", items, when }, selected: selected,
                 spoken: $"{name}, {size}, {share:0.0} percent of the folder, {items} {(c.IsFile ? "" : (c.ItemCount == 1 ? "item" : "items"))}, modified {when}{(selected ? ", picked" : "")}");
             row.PointerPressed += (_, e) =>
             {

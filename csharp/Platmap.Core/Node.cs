@@ -9,6 +9,9 @@ public sealed class Node
     /// <summary>Bytes under this node. For a folder: every file inside it, at any depth.</summary>
     public long Bytes { get; set; }
 
+    /// <summary>False when nothing has measured this node yet, so a size of 0 would be a lie.</summary>
+    public bool BytesKnown { get; set; } = true;
+
     /// <summary>True when the folder exists but could not be read. Never silently zero.</summary>
     public bool Denied { get; set; }
 
