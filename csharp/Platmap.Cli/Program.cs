@@ -97,11 +97,12 @@ try
             var idxPath = args.Length > 1 ? args[1] : throw new ArgumentException("search needs an index file");
             var query = args.Length > 2 ? args[2] : "";
             var limit = args.Length > 3 ? int.Parse(args[3]) : 20;
+            var useIndex = !args.Contains("--scan");
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var index = FileIndex.Load(idxPath);
             var loadMs = sw.Elapsed.TotalMilliseconds;
             sw.Restart();
-            var hits = index.Search(query, limit);
+            var hits = index.Search(query, limit, useIndex);
             sw.Stop();
             Console.WriteLine(JsonSerializer.Serialize(new
             {
