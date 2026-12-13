@@ -8,6 +8,13 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **A filter box in the second pane.** A long folder in the other pane is unusable without
+  one: type in the box under its path and only the names that match stay, with the line
+  reading "1 items · 1 of 2 match", and Esc clears it. The pane is now built once and
+  redrawn in place, because rebuilding it on every keystroke took the focus out of the box
+  and swallowed every second letter. Proven in the running app on Linux: typing "su" into
+  the filter left `sub` of the two folders in /tmp/demo9 and the count read "1 of 2 match".
+
 - **Drag a row onto a folder in the other pane, either direction.** The mouse version of F6:
   press on a row, drag it, and drop it on a folder row on the other side to move it there.
   Both directions use one helper, so a drop behaves the same whichever side it lands on, and

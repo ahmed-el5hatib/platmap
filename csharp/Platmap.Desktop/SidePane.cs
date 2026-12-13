@@ -21,8 +21,27 @@ public sealed class SidePane
     public HashSet<string> Picked { get; } = new(StringComparer.Ordinal);
     public int Cursor { get; private set; } = -1;
 
+    /// <summary>How many rows the filter matched, and how many the folder holds.</summary>
+    private int _matched;
+    private int _total;
+
     private SortKey _key = SortKey.Name;
     private bool _asc = true;
+    private string _filter = "";
+    private Border? _control;
+    private StackPanel? _head;
+    private readonly TextBlock _titleText = new();
+    private readonly TextBlock _countsText = new();
+    private readonly StackPanel _rowsPanel = new() { Spacing = 0 };
+    private bool _active;
+    private readonly TextBox _filterBox = new()
+    {
+        Watermark = "filter by name",
+        FontSize = 11.5,
+        MinWidth = 150,
+        Padding = new Thickness(6, 2),
+        VerticalAlignment = VerticalAlignment.Center,
+    };
 
     /// <summary>Says something on the window's status line.</summary>
     public Action<string> Say { get; set; } = _ => { };
@@ -59,7 +78,10 @@ public sealed class SidePane
         if (!Directory.Exists(Folder)) { Cursor = -1; Picked.Clear(); return; }
         var listing = FolderListing.Read(Folder);
         if (!listing.Ok) { Cursor = -1; Picked.Clear(); Say(listing.Problem); return; }
-        Rows.AddRange(Sorting.Order(listing.Entries, _key, _asc, Program.Settings.FoldersFirst).Take(300));
+        var matching = Filtering.ByName(listing.Entries, _filter);
+        _matched = matching.Count;
+        _total = listing.Entries.Count;
+        Rows.AddRange(Sorting.Order(matching, _key, _asc, Program.Settings.FoldersFirst).Take(300));
         Picked.RemoveWhere(p => !Rows.Any(r => string.Equals(r.Path, p, StringComparison.Ordinal)));
         if (Cursor >= Rows.Count) Cursor = Rows.Count - 1;
         if (Picked.Count == 0 && Cursor >= 0 && Cursor < Rows.Count) Picked.Add(Rows[Cursor].Path);
@@ -141,65 +163,103 @@ public sealed class SidePane
     }
 
     /// <summary>The pane as a control. <paramref name="active"/> draws it as the side the keys act on.</summary>
+    /// <summary>
+    /// The pane as a control, built once. The window keeps it mounted and calls
+    /// <see cref="Update"/> on every redraw, so the filter box keeps its focus and its caret
+    /// while you type; rebuilding it on each keystroke swallowed every second letter.
+    /// </summary>
     public Control Build(bool active)
     {
-        var head = new StackPanel { Spacing = 2, Margin = new Thickness(12, 9, 12, 7) };
-        head.Children.Add(new TextBlock
+        if (_control is not null)
         {
-            Text = Folder,
-            FontSize = 12.5,
-            FontWeight = FontWeight.SemiBold,
-            Foreground = MainWindow.TextBrush,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        });
-        var picked = Picked.Count > 1 ? $" · {Picked.Count} picked" : "";
-        // Folders whose size the scan has not measured are not zero bytes, so say nothing
-        // about the total rather than a total that reads as empty.
-        var totalLine = KnownBytes > 0 ? $" · {Units.Human(KnownBytes)}" : "";
-        head.Children.Add(new TextBlock
-        {
-            Text = $"{Rows.Count:N0} items{totalLine}{picked}",
-            FontSize = 11.5,
-            Foreground = MainWindow.Dim2,
-        });
-
-        var body = new StackPanel { Spacing = 0 };
-        body.Children.Add(Header());
-        if (Rows.Count == 0)
-        {
-            body.Children.Add(new Border
-            {
-                Padding = new Thickness(14, 12),
-                Child = new TextBlock { Text = "This folder is empty.", FontSize = 12.5, Foreground = MainWindow.Dim },
-            });
+            Update(active);
+            return _control;
         }
-        double total = Math.Max(1, KnownBytes);
-        foreach (var c in Rows) body.Children.Add(RowFor(c, total));
+
+        _head = new StackPanel { Spacing = 4, Margin = new Thickness(12, 9, 12, 7) };
+        _titleText.FontSize = 12.5;
+        _titleText.FontWeight = FontWeight.SemiBold;
+        _titleText.Foreground = MainWindow.TextBrush;
+        _titleText.TextTrimming = TextTrimming.CharacterEllipsis;
+        _head.Children.Add(_titleText);
+        _countsText.FontSize = 11.5;
+        _countsText.Foreground = MainWindow.Dim2;
+        _head.Children.Add(_countsText);
+
+        _filterBox.Text = _filter;
+        _filterBox.TextChanged += (_, _) =>
+        {
+            if (_filterBox.Text == _filter) return;
+            _filter = _filterBox.Text ?? "";
+            Cursor = -1;
+            Picked.Clear();
+            Reload();
+            Update(_active);
+        };
+        _filterBox.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            _filterBox.Text = "";
+            e.Handled = true;
+        };
+        AutomationProperties.SetName(_filterBox, "Filter the other pane by name");
+        _head.Children.Add(_filterBox);
 
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
         var headBorder = new Border
         {
-            Child = head,
+            Child = _head,
             BorderBrush = MainWindow.Line,
             BorderThickness = new Thickness(0, 0, 0, 1),
         };
         Grid.SetRow(headBorder, 0);
         grid.Children.Add(headBorder);
-        var scroller = new ScrollViewer { Content = body };
+        var scroller = new ScrollViewer { Content = _rowsPanel };
         Grid.SetRow(scroller, 1);
         grid.Children.Add(scroller);
 
-        var box = new Border
+        _control = new Border
         {
             Background = MainWindow.Panel,
-            BorderBrush = active ? MainWindow.Accent : MainWindow.Line,
-            BorderThickness = new Thickness(active ? 2 : 1),
             CornerRadius = new CornerRadius(10),
             ClipToBounds = true,
             Child = grid,
         };
-        AutomationProperties.SetName(box, $"Other pane, {Folder}, {Rows.Count} items{(active ? ", the side the keys act on" : "")}");
-        return box;
+        Update(active);
+        return _control;
+    }
+
+    /// <summary>Redraws what the pane says without taking the filter box out of the tree.</summary>
+    public void Update(bool active)
+    {
+        _active = active;
+        if (_control is null) return;
+        _control.BorderBrush = active ? MainWindow.Accent : MainWindow.Line;
+        _control.BorderThickness = new Thickness(active ? 2 : 1);
+        AutomationProperties.SetName(_control, $"Other pane, {Folder}, {Rows.Count} items{(active ? ", the side the keys act on" : "")}");
+        _titleText.Text = Folder;
+        var picked = Picked.Count > 1 ? $" · {Picked.Count} picked" : "";
+        // Folders whose size the scan has not measured are not zero bytes, so say nothing
+        // about the total rather than a total that reads as empty.
+        var totalLine = KnownBytes > 0 ? $" · {Units.Human(KnownBytes)}" : "";
+        var filterLine = _filter.Trim().Length > 0 ? $" · {_matched:N0} of {_total:N0} match" : "";
+        _countsText.Text = $"{Rows.Count:N0} items{totalLine}{filterLine}{picked}";
+
+        _rowsPanel.Children.Clear();
+        _rowsPanel.Children.Add(Header());
+        if (Rows.Count == 0)
+        {
+            var note = _filter.Trim().Length > 0
+                ? $"Nothing here has \"{_filter.Trim()}\" in its name."
+                : "This folder is empty.";
+            _rowsPanel.Children.Add(new Border
+            {
+                Padding = new Thickness(14, 12),
+                Child = new TextBlock { Text = note, FontSize = 12.5, Foreground = MainWindow.Dim, TextWrapping = TextWrapping.Wrap },
+            });
+        }
+        double total = Math.Max(1, KnownBytes);
+        foreach (var c in Rows) _rowsPanel.Children.Add(RowFor(c, total));
     }
 
     private Control Header()
