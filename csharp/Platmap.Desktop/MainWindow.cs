@@ -119,6 +119,7 @@ public sealed class MainWindow : Window
         stack.Children.Add(Nav("Folder view", () => ShowFolder()));
         stack.Children.Add(Nav("Duplicates", () => ShowDuplicates()));
         stack.Children.Add(Nav("Cleanup", () => ShowCleanup()));
+        stack.Children.Add(Nav("Settings", () => ShowSettings()));
         stack.Children.Add(new TextBlock { Text = "READ-ONLY", FontSize = 10, Foreground = Dim2, Margin = new Thickness(6, 20, 0, 6) });
         stack.Children.Add(new Border
         {
@@ -186,6 +187,7 @@ public sealed class MainWindow : Window
                     case "folder": ShowFolder(); break;
                     case "duplicates": ShowDuplicates(); break;
                     case "cleanup": ShowCleanup(); break;
+                    case "settings": ShowSettings(); break;
                     default: ShowMap(); break;
                 }
             });
@@ -399,6 +401,170 @@ public sealed class MainWindow : Window
         }
     }
 
+    // ---------- settings ----------
+
+    private void ShowSettings()
+    {
+        var settings = Program.Settings;
+        _headline.Text = "Settings";
+        _meta.Text = "Saved in " + Settings.DefaultPath;
+
+        var panel = new StackPanel { Spacing = 12 };
+        var card = new Border
+        {
+            Background = Panel,
+            BorderBrush = Line,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(18, 16),
+        };
+        var fields = new StackPanel { Spacing = 14 };
+
+        var startFolder = Field("Start folder", "Where the window opens when it is not told a folder", settings.StartFolder ?? "");
+        var results = Field("Search results", "How many matches the search asks for (10 to 1000)", settings.SearchResults.ToString());
+
+        var level = new ComboBox { ItemsSource = LogFile.Levels, SelectedItem = settings.LogLevel, Width = 160, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Left };
+        var levelBox = new StackPanel { Spacing = 5 };
+        levelBox.Children.Add(Label("Log level", "Lines quieter than this are not written to the log"));
+        levelBox.Children.Add(level);
+
+        var protectedList = PathList(settings.Protected, "Folders never proposed for cleanup");
+        var excludedList = PathList(settings.Excluded, "Folders left out of scans");
+        fields.Children.Add(startFolder.Box);
+        fields.Children.Add(results.Box);
+        fields.Children.Add(levelBox);
+        fields.Children.Add(protectedList.Box);
+        fields.Children.Add(excludedList.Box);
+
+        var status = new TextBlock { FontSize = 12, Foreground = Dim, Text = "" };
+        var save = new Button
+        {
+            Content = "Save",
+            Background = Accent,
+            Foreground = Brushes.White,
+            Padding = new Thickness(16, 8),
+            CornerRadius = new CornerRadius(7),
+        };
+        save.Click += (_, _) =>
+        {
+            settings.StartFolder = string.IsNullOrWhiteSpace(startFolder.Value.Text) ? null : startFolder.Value.Text!.Trim();
+            if (int.TryParse(results.Value.Text, out var n)) settings.SearchResults = n;
+            settings.LogLevel = level.SelectedItem as string ?? "info";
+            settings.Protected = protectedList.Paths().ToList();
+            settings.Excluded = excludedList.Paths().ToList();
+            settings.Normalised().Save();
+            Program.Log.Info($"settings saved: {settings.Protected.Count} protected, {settings.Excluded.Count} excluded, {settings.SearchResults} results, log level {settings.LogLevel}");
+            status.Text = "Saved. " + DateTime.Now.ToString("HH:mm:ss");
+            _meta.Text = "Saved in " + Settings.DefaultPath;
+            results.Value.Text = settings.SearchResults.ToString();
+        };
+
+        var openLog = new Button
+        {
+            Content = "Open the folder with the log",
+            Padding = new Thickness(14, 8),
+            CornerRadius = new CornerRadius(7),
+        };
+        openLog.Click += (_, _) => OpenFolder(Settings.Folder);
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { save, openLog, status } };
+        fields.Children.Add(buttons);
+
+        var logLine = new TextBlock
+        {
+            Text = "Log: " + Program.Log.FilePath + "  (" + string.Join(", ", Program.Log.Files().Select(Path.GetFileName)) + ")",
+            FontSize = 11.5,
+            Foreground = Dim2,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 4, 0, 0),
+        };
+        fields.Children.Add(logLine);
+        if (settings.LoadWarning is { Length: > 0 } warning)
+        {
+            fields.Children.Add(new TextBlock { Text = warning, FontSize = 12, Foreground = Red, TextWrapping = TextWrapping.Wrap });
+        }
+
+        card.Child = fields;
+        panel.Children.Add(card);
+        _content.Children.Clear();
+        _content.Children.Add(new ScrollViewer { Content = panel });
+    }
+
+    private (Control Box, TextBox Value) Field(string title, string hint, string value)
+    {
+        var box = new StackPanel { Spacing = 5 };
+        box.Children.Add(Label(title, hint));
+        var input = new TextBox { Text = value, FontSize = 13, Width = 520, HorizontalAlignment = HorizontalAlignment.Left };
+        box.Children.Add(input);
+        return (box, input);
+    }
+
+    private static Control Label(string title, string hint) => new StackPanel
+    {
+        Spacing = 2,
+        Children =
+        {
+            new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = TextBrush },
+            new TextBlock { Text = hint, FontSize = 11.5, Foreground = Dim2 },
+        },
+    };
+
+    private (Control Box, Func<IEnumerable<string>> Paths) PathList(List<string> items, string title)
+    {
+        var rows = new StackPanel { Spacing = 4 };
+        var paths = new List<string>(items);
+        var box = new StackPanel { Spacing = 6 };
+        box.Children.Add(Label(title, "A folder here is never moved, and anything under it counts as inside"));
+
+        void Redraw()
+        {
+            rows.Children.Clear();
+            if (paths.Count == 0)
+                rows.Children.Add(new TextBlock { Text = "Nothing yet.", FontSize = 12, Foreground = Dim2 });
+            foreach (var path in paths.ToList())
+            {
+                var remove = new Button { Content = "Remove", FontSize = 11, Padding = new Thickness(8, 2), CornerRadius = new CornerRadius(5) };
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+                row.Children.Add(new TextBlock { Text = path, FontSize = 12.5, Foreground = TextBrush, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+                remove.Click += (_, _) => { paths.Remove(path); Redraw(); };
+                Grid.SetColumn(remove, 1);
+                row.Children.Add(remove);
+                rows.Children.Add(row);
+            }
+        }
+
+        var add = new TextBox { Watermark = "Full path of a folder", FontSize = 12.5, Width = 520, HorizontalAlignment = HorizontalAlignment.Left };
+        var addButton = new Button { Content = "Add", FontSize = 12, Padding = new Thickness(12, 4), CornerRadius = new CornerRadius(5) };
+        addButton.Click += (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(add.Text)) return;
+            var full = add.Text!.Trim();
+            if (!paths.Contains(full, StringComparer.OrdinalIgnoreCase)) paths.Add(full);
+            add.Text = "";
+            Redraw();
+        };
+        var addRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { add, addButton } };
+        Redraw();
+        box.Children.Add(rows);
+        box.Children.Add(addRow);
+        return (box, () => paths);
+    }
+
+    private void OpenFolder(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            if (OperatingSystem.IsWindows()) Process.Start(new ProcessStartInfo("explorer.exe", "\"" + folder + "\"") { UseShellExecute = true });
+            else Process.Start(new ProcessStartInfo("xdg-open", "\"" + folder + "\"") { UseShellExecute = true });
+            _status.Text = "Opened " + folder;
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "Could not open " + folder + ": " + ex.Message;
+        }
+    }
+
     // ---------- map ----------
 
     private void ShowMap()
@@ -593,7 +759,7 @@ public sealed class MainWindow : Window
             Skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.Combine(root, ".platmap-bin") },
         }));
         _dupes = dupes;
-        _plan = CleanupPlan.FromDuplicates(dupes);
+        _plan = CleanupPlan.FromDuplicates(dupes, protectedPaths: Program.Settings.Protected);
         RenderCleanup(root);
     }
 
