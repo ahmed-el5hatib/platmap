@@ -4,6 +4,29 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Settings, in one small file.** Start folder, folders never proposed for cleanup
+  (protected), folders left out of scans, how many search results to ask for, and the
+  log level. Saved to `settings.json` in the app's own folder
+  (`%LOCALAPPDATA%\Platmap` on Windows, `~/.local/state/platmap` on Linux). The save
+  writes a temporary file and moves it into place, so a crash mid-save cannot leave a
+  half-written file. A settings file that cannot be read is renamed aside (never
+  deleted), the app starts on the defaults, and it says so. Values outside the usable
+  range are brought back rather than obeyed.
+- **A log file a person can send.** One line per event, with the time and the level:
+  start, the scan with its file count and seconds, the index build, search failures.
+  It rotates at 2 MB and keeps two older files, so it cannot fill a drive, and a log
+  that cannot be written never takes the app down with it.
+- `Platmap.Cli settings show|set|protect|unprotect|exclude|results|loglevel` and
+  `Platmap.Cli log [path|test]`.
+- Nine new tests (88 in total): defaults, round trip, a broken file set aside, values
+  clamped, duplicates dropped, log lines and levels, rotation, and an unwritable log.
+
+Measured on /usr: scan logged at 1.20 s for 132,828 files, index built in 0.14 s.
+
 ## [0.1.2] - 2026-12-13
 
 Search in the window, and the word index under it. See
