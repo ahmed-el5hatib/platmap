@@ -7,14 +7,18 @@ rectangles where a tile's area is exactly the bytes it stands for, so the answer
 Windows is the target. The core is C# and runs on .NET 8; the interface you see below
 is a working prototype in the browser, and the WinUI 3 shell over the same core is next.
 
-**[Download the Windows installer](https://github.com/ahmed-el5hatib/platmap/releases/tag/v0.1.1)**:
-run `platmap-setup-0.1.1.exe`. It installs to Program Files, adds a Start menu
+**[Download the Windows installer](https://github.com/ahmed-el5hatib/platmap/releases/tag/v0.1.2)**:
+run `platmap-setup-0.1.2.exe`. It installs to Program Files, adds a Start menu
 shortcut, and uninstalls cleanly. There is also a folder zip and a single portable
 executable. It has not been launched on Windows yet, and neither has the installer.
-[What has run where](docs/RELEASE-0.1.1.md).
+[What has run where](docs/RELEASE-0.1.2.md).
 
 **Nothing here deletes a file.** Cleanup moves files into a bin inside the folder, every
 move is journalled before it happens, and Restore puts a file back where it came from.
+
+![Search over the whole drive](docs/screenshots/search-light.png)
+
+*Search over 132,828 files: "font" answered in 7.7 ms, each row saying why it matched.*
 
 ![The storage map of /usr](docs/screenshots/map-light.png)
 
