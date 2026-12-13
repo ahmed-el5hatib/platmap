@@ -14,6 +14,7 @@ internal static class Program
     public static string? RootArg;
     public static string ViewArg = "map";
     public static string? SearchArg;
+    public static bool DumpA11y;
     public static Settings Settings = Settings.Load();
     public static LogFile Log = new(LogFile.DefaultPath, Settings.Load().LogLevel);
 
@@ -24,6 +25,7 @@ internal static class Program
         Log.Info("start: " + string.Join(" ", args));
         ViewArg = args.FirstOrDefault(a => a.StartsWith("--view="))?.Substring(7) ?? "map";
         SearchArg = args.FirstOrDefault(a => a.StartsWith("--search="))?.Substring(9);
+        DumpA11y = args.Contains("--a11y-dump");
         AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace().StartWithClassicDesktopLifetime(args);
     }
 }
