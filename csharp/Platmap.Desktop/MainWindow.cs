@@ -66,6 +66,9 @@ public sealed class MainWindow : Window
     private string? _armedDeleteSet;
     private string? _armedEmptyBin;
 
+    // Alt+Enter: what is actually on the selected row, in one card above the list.
+    private bool _showDetails;
+
     // Copy and cut put paths here rather than in the system clipboard: this is one app
     // moving its own files, and a paste must go through the journal.
     private readonly List<string> _clipboard = new();
@@ -321,6 +324,13 @@ public sealed class MainWindow : Window
                 }
                 break;
             case Key.Enter:
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+                {
+                    _showDetails = !_showDetails;
+                    ShowFolder();
+                    e.Handled = true;
+                    break;
+                }
                 if (_folderSelected >= 0 && _folderSelected < _folderOrder.Count)
                 {
                     var chosen = _folderOrder[_folderSelected];
@@ -1670,6 +1680,8 @@ public sealed class MainWindow : Window
         _filterCount.Text = _filter.Trim().Length == 0 ? "" : $"{matching.Count:N0} of {source.Count:N0}";
 
         var rows = new StackPanel { Spacing = 0 };
+        if (_showDetails && _folderSelected >= 0 && _folderSelected < _folderOrder.Count)
+            rows.Children.Add(DetailsCard(_folderOrder[_folderSelected]));
         rows.Children.Add(FolderHeader());
         double total = Math.Max(1, _node.Bytes);
         if (_folderOrder.Count == 0)
@@ -1711,7 +1723,7 @@ public sealed class MainWindow : Window
             };
             rows.Children.Add(row);
         }
-        Scroll(rows, "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin");
+        Scroll(rows, "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Alt+Enter shows what is on the selected row · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin");
     }
 
     /// <summary>How many rows are picked and how big they are, or nothing when it is just the cursor row.</summary>
@@ -1838,6 +1850,65 @@ public sealed class MainWindow : Window
         _folderSelected = -1;
         _folderPicked.Clear();
         RefreshAfterChange();
+    }
+
+    /// <summary>
+    /// What the selected row actually is, for the times a column is not enough: the whole
+    /// path, the exact byte count, when it changed, and how much is inside a folder.
+    /// </summary>
+    private Control DetailsCard(Node c)
+    {
+        var facts = new List<(string Label, string Value)>
+        {
+            ("Path", c.Path),
+            ("Kind", c.IsFile ? (string.IsNullOrEmpty(Path.GetExtension(c.Name)) ? "File, no extension" : Path.GetExtension(c.Name).TrimStart('.').ToUpperInvariant() + " file") : "Folder"),
+        };
+
+        if (c.IsFile)
+        {
+            facts.Add(("Size", $"{c.Bytes:N0} bytes ({Units.Human(c.Bytes)})"));
+        }
+        else
+        {
+            facts.Add(("Size", c.BytesKnown
+                ? $"{Units.Human(c.Bytes)} inside, at every depth ({c.Bytes:N0} bytes)"
+                : "not measured yet: the scan has not reached this folder"));
+            facts.Add(("Directly inside", $"{c.ItemCount:N0} item{(c.ItemCount == 1 ? "" : "s")}"));
+        }
+
+        facts.Add(("Modified", c.Modified is { } when ? when.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss") : "unknown"));
+
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("140,*") };
+        int row = 0;
+        foreach (var (label, value) in facts)
+        {
+            var name = new TextBlock { Text = label, FontSize = 11.5, Foreground = Dim2, Margin = new Thickness(0, 2, 12, 2) };
+            var text = new TextBlock { Text = value, FontSize = 12.5, Foreground = TextBrush, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) };
+            AutomationProperties.SetName(text, label + ": " + value);
+            Grid.SetRow(name, row); Grid.SetColumn(name, 0);
+            Grid.SetRow(text, row); Grid.SetColumn(text, 1);
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            grid.Children.Add(name);
+            grid.Children.Add(text);
+            row++;
+        }
+
+        return new Border
+        {
+            Background = Solid("#f7f9fb"),
+            BorderBrush = Line,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(14, 10),
+            Child = new StackPanel
+            {
+                Spacing = 2,
+                Children =
+                {
+                    new TextBlock { Text = c.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = TextBrush, TextTrimming = TextTrimming.CharacterEllipsis },
+                    grid,
+                },
+            },
+        };
     }
 
     /// <summary>

@@ -16,6 +16,13 @@ and an empty folder is listed and can be entered. See
 
 ### Added
 
+- **Alt+Enter shows what is on the selected row.** One card above the list with the whole
+  path, what kind of file it is (its extension, or "File, no extension"), the exact byte
+  count beside the readable size, and the modified time to the second. A folder adds how
+  much is inside it at every depth and how many things sit directly in it, and says "not
+  measured yet" instead of a false zero when the scan has not reached it. Alt+Enter again
+  puts it away.
+
 - **Empty the bin.** Files moved to the bin were never actually deleted, so the space never
   came back: the bin grew forever and the only way out was to empty the folder by hand.
   The Cleanup screen now opens with what is in the bin and how much space it holds, and one
