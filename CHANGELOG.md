@@ -85,6 +85,11 @@ Saving from the screen wrote the file and logged it (`settings saved: 1 protecte
 
 ### Added
 
+- **Delete to the bin from anywhere.** Delete on a selected row, or on a selected search
+  result, moves the file into the bin: the first press arms it and says what will happen,
+  the second does it. Same journal, same bin, same Restore as the cleanup screen, and the
+  message says so. The tree and the index are refreshed afterwards, and the saved copies
+  are dropped first so a deleted file cannot reappear from disk for a moment.
 - **Open a file.** Enter on a file row, or a double click, hands it to whatever Windows
   uses for it; in search, Enter opens the file and Shift+Enter shows it in its folder.
   Before this the only thing you could do with a file was look at where it lived.
