@@ -69,6 +69,10 @@ public sealed class MainWindow : Window
     // Alt+Enter: what is actually on the selected row, in one card above the list.
     private bool _showDetails;
 
+    // Where the last copy or move was sent, offered again next time. Moving a file to a
+    // folder you are not standing in is the common case, and it should not need a trip.
+    private string? _lastTransferTo;
+
     // Copy and cut put paths here rather than in the system clipboard: this is one app
     // moving its own files, and a paste must go through the journal.
     private readonly List<string> _clipboard = new();
@@ -215,6 +219,11 @@ public sealed class MainWindow : Window
         var focused = FocusManager?.GetFocusedElement();
         if (focused is TextBox box && !box.IsEffectivelyVisible) focused = null;   // a closed prompt must not keep the keys
         if (focused is TextBox or ComboBox or Avalonia.Controls.Primitives.SelectingItemsControl) return;
+        if (_view == "folder" && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            if (e.Key == Key.C) { AskTransferTo(copy: true); e.Handled = true; return; }
+            if (e.Key == Key.M) { AskTransferTo(copy: false); e.Handled = true; return; }
+        }
         if (_view == "folder" && e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
             if (e.Key == Key.C) { ClipPicked(cut: false); e.Handled = true; return; }
@@ -1723,7 +1732,7 @@ public sealed class MainWindow : Window
             };
             rows.Children.Add(row);
         }
-        Scroll(rows, "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Alt+Enter shows what is on the selected row · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin");
+        Scroll(rows, "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type · Alt+Enter shows what is on the selected row · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin");
     }
 
     /// <summary>How many rows are picked and how big they are, or nothing when it is just the cursor row.</summary>
@@ -1800,6 +1809,45 @@ public sealed class MainWindow : Window
         Say(cut
             ? $"{what} ({Units.Human(bytes)}) ready to move. Ctrl+V puts it in the folder you are in."
             : $"{what} ({Units.Human(bytes)}) on the clipboard. Ctrl+V copies it into the folder you are in.");
+    }
+
+    /// <summary>
+    /// Ctrl+Shift+C and Ctrl+Shift+M: send the picked rows to a folder typed by hand, so a
+    /// move does not need you to walk to the destination first. The last destination is
+    /// offered back.
+    /// </summary>
+    private void AskTransferTo(bool copy)
+    {
+        var picked = PickedPaths();
+        if (picked.Count == 0) { Say("Pick a row first."); return; }
+        long bytes = _folderOrder.Where(c => _folderPicked.Contains(c.Path)).Sum(c => c.Bytes);
+        var start = _lastTransferTo ?? _node?.Path ?? _root;
+        var what = picked.Count == 1 ? "1 item" : picked.Count + " items";
+        Ask($"{what} ({Units.Human(bytes)}) {(copy ? "copied" : "moved")} to which folder", start.TrimEnd(Path.DirectorySeparatorChar), typed => TransferTo(picked, typed, copy), whole: true);
+    }
+
+    private void TransferTo(List<string> picked, string destination, bool copy)
+    {
+        var into = destination.Trim();
+        if (into.Length == 0) { Say("No folder was typed, so nothing was " + (copy ? "copied." : "moved.")); return; }
+        if (!Directory.Exists(into))
+        {
+            Say("There is no folder at " + into + ". Nothing was " + (copy ? "copied." : "moved."));
+            return;
+        }
+        if (!TryBin(out var bin)) return;
+
+        var result = Transfers.To(new Edits(bin!.Journal), picked, into, copy);
+        Program.Log.Info($"{(result.Copied ? "copy" : "move")}: {result.Done} of {result.Total} items into {into}, {result.Bytes} bytes");
+        Say(result.Summary);
+        if (result.Done > 0)
+        {
+            _lastTransferTo = Path.GetFullPath(into);
+            _selectAfterRefresh = Path.Combine(into, Path.GetFileName(picked[0].TrimEnd(Path.DirectorySeparatorChar)));
+            _folderSelected = -1;
+            _folderPicked.Clear();
+        }
+        RefreshAfterChange();
     }
 
     /// <summary>Ctrl+V: copy or move the held rows into the folder on screen, through the journal.</summary>
