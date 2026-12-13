@@ -16,6 +16,17 @@ and an empty folder is listed and can be entered. See
 
 ### Added
 
+- **Empty the bin.** Files moved to the bin were never actually deleted, so the space never
+  came back: the bin grew forever and the only way out was to empty the folder by hand.
+  The Cleanup screen now opens with what is in the bin and how much space it holds, and one
+  button that empties it. It is the only thing in the app that deletes for good, so it says
+  the count and the size, waits for a second press, and turns red in between; Restore stays
+  beside each file. `Bin.Empty` already journalled every purge, so the record is unchanged.
+  Proven in the running app on Linux: two files (781.3 KB) deleted from the folder view,
+  the card read "2 items in the bin · 781.3 KB", the first press turned the button red and
+  said "Press the button again to delete 2 items in the bin for good", the second press left
+  the bin empty and the log reads `emptied the bin in /tmp/demo5: 2 items, 800000 bytes`.
+
 - **Folders first, and the keys a list is expected to answer.** F keeps folders above
   files whatever the column is sorted by, says which way it is in the line above the rows,
   and is remembered between runs (`settings.json`, `foldersFirst`). F5 reads the folder

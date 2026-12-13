@@ -64,6 +64,7 @@ public sealed class MainWindow : Window
     // keeps the same files picked. The cursor (_folderSelected) is always one of them.
     private readonly List<string> _folderPicked = new();
     private string? _armedDeleteSet;
+    private string? _armedEmptyBin;
 
     // Copy and cut put paths here rather than in the system clipboard: this is one app
     // moving its own files, and a paste must go through the journal.
@@ -2148,6 +2149,70 @@ public sealed class MainWindow : Window
                 },
             });
             Program.Log.Warn("cleanup unavailable in " + root + ": " + (binProblem ?? "bin could not be created"));
+        }
+
+        // What is in the bin, and the one way to make it go away for good. Restore sits
+        // beside it in the rows below, so emptying is never the only thing on offer.
+        if (binOk && openedBin is not null)
+        {
+            var inBin = openedBin.Entries();
+            if (inBin.Count > 0)
+            {
+                long binBytes = inBin.Sum(e => e.Bytes);
+                var armed = _armedEmptyBin == root;
+                var emptyButton = new Button
+                {
+                    Content = armed
+                        ? $"Press again to delete {inBin.Count} item{(inBin.Count == 1 ? "" : "s")} for good"
+                        : $"Empty the bin ({inBin.Count} item{(inBin.Count == 1 ? "" : "s")}, {Units.Human(binBytes)})",
+                    Background = armed ? Red : Panel,
+                    Foreground = armed ? Brushes.White : Red,
+                    BorderBrush = Solid("#f0cdc9"),
+                    BorderThickness = new Thickness(1),
+                    Padding = new Thickness(14, 8),
+                    CornerRadius = new CornerRadius(7),
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                AutomationProperties.SetName(emptyButton, "Empty the bin");
+                emptyButton.Click += (_, _) =>
+                {
+                    if (_armedEmptyBin != root)
+                    {
+                        _armedEmptyBin = root;
+                        Say($"Press the button again to delete {inBin.Count} item{(inBin.Count == 1 ? "" : "s")} in the bin for good. Restore anything you want first.");
+                        RenderCleanup(root);
+                        return;
+                    }
+                    _armedEmptyBin = null;
+                    var gone = openedBin.Empty();
+                    Program.Log.Info($"emptied the bin in {root}: {gone} items, {binBytes} bytes");
+                    Say($"Deleted {gone} item{(gone == 1 ? "" : "s")} ({Units.Human(binBytes)}) from the bin for good. This one cannot be undone.");
+                    RenderCleanup(root);
+                };
+
+                var binGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+                binGrid.Children.Add(new StackPanel
+                {
+                    Spacing = 3,
+                    Children =
+                    {
+                        new TextBlock { Text = $"{inBin.Count} item{(inBin.Count == 1 ? "" : "s")} in the bin · {Units.Human(binBytes)}", FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = TextBrush },
+                        new TextBlock { Text = "Restoring puts one back where it came from. Emptying the bin is the only thing here that deletes for good.", FontSize = 11.5, Foreground = Dim2, TextWrapping = TextWrapping.Wrap, MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Left },
+                    },
+                });
+                Grid.SetColumn(emptyButton, 1);
+                binGrid.Children.Add(emptyButton);
+
+                stack.Children.Add(new Border
+                {
+                    Background = Panel,
+                    BorderBrush = Line,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(16, 14),
+                    Child = binGrid,
+                });
+            }
         }
 
         var plan = _plan;
