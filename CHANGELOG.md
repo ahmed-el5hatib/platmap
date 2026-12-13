@@ -16,6 +16,12 @@ All notable changes to this project are recorded here. The format follows
   half-written file. A settings file that cannot be read is renamed aside (never
   deleted), the app starts on the defaults, and it says so. Values outside the usable
   range are brought back rather than obeyed.
+- **Keyboard for the map and the folder view.** Arrows move a selection (an accent
+  outline on a tile, a tinted row in the list), Enter goes into the selected folder,
+  Backspace comes back out, and clicking a tile or a row selects it. The keys are
+  taken before any control can swallow them, and a text field keeps its own keys.
+- **Column spacing in the folder view.** The item count and the date were running
+  together ("802026-12-12 05:07"); every column now keeps its gap.
 - **First run, and what happens when a folder cannot be read.** On a first launch the
   map carries a short note saying what the app does, that nothing is deleted, how to
   search, and where the settings and the log live; Got it dismisses it for good and
