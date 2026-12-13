@@ -26,6 +26,8 @@ jobs:
         run: dotnet build csharp/Platmap.Cli/Platmap.Cli.csproj -c Release
       - name: Crash harness builds
         run: dotnet build csharp/CrashHarness/CrashHarness.csproj -c Release
+      - name: Desktop build compiles
+        run: dotnet build csharp/Platmap.App/Platmap.App.csproj -c Release
 
   prototype:
     name: prototype syntax

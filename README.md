@@ -7,6 +7,11 @@ rectangles where a tile's area is exactly the bytes it stands for, so the answer
 Windows is the target. The core is C# and runs on .NET 8; the interface you see below
 is a working prototype in the browser, and the WinUI 3 shell over the same core is next.
 
+**[Download the Windows build](https://github.com/ahmed-el5hatib/platmap/releases/latest)**:
+unzip, double click `platmap.exe`. It has not been launched on Windows yet, and it
+is not the WinUI 3 shell: the interface is HTML served locally by the same process
+that reads the disk. [What has run where](docs/RELEASE-0.1.0.md).
+
 **Nothing here deletes a file.** Cleanup moves files into a bin inside the folder, every
 move is journalled before it happens, and Restore puts a file back where it came from.
 
