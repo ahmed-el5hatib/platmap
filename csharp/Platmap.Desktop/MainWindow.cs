@@ -40,6 +40,15 @@ public sealed class MainWindow : Window
     private int _mapSelected = -1;
     private readonly List<Node> _folderOrder = new();
     private int _folderSelected = -1;
+    private string? _armedDeletePath;
+    private DateTime _statusSticky = DateTime.MinValue;
+
+    /// <summary>An action's message outranks the scan's own line for a few seconds.</summary>
+    private void Say(string message)
+    {
+        _status.Text = message;
+        _statusSticky = DateTime.UtcNow.AddSeconds(10);
+    }
     private DupesResult? _dupes;
     private CleanupPlan? _plan;
     private Node? _node;
@@ -165,6 +174,11 @@ public sealed class MainWindow : Window
                 break;
             case Key.Back:
                 if (_up.Count > 0) { _node = _up.Pop(); _folderSelected = -1; ShowFolder(); }
+                e.Handled = true;
+                break;
+            case Key.Delete:
+                if (_folderSelected >= 0 && _folderSelected < _folderOrder.Count)
+                    DeleteToBin(_folderOrder[_folderSelected].Path);
                 e.Handled = true;
                 break;
         }
@@ -337,7 +351,8 @@ public sealed class MainWindow : Window
                 _node = scan.Root;
                 _stats.Text = $"{Units.Human(scan.Root.Bytes)} read\n{scan.FileCount:N0} files\n{scan.Seconds:0.00} s · {scan.FilesPerSecond:N0} files/s" +
                               (scan.Denied.Count > 0 ? $"\n{scan.Denied.Count} folders unreadable" : "\nNo unreadable folders");
-                _status.Text = $"Real scan of {_root}: every size here came from reading the disk just now";
+                if (DateTime.UtcNow > _statusSticky)
+                    _status.Text = $"Real scan of {_root}: every size here came from reading the disk just now";
                 Program.Log.Info($"scan {_root}: {scan.FileCount} files, {scan.Root.Bytes} bytes, {scan.Seconds:0.00} s, {scan.Denied.Count} folders unreadable");
                 foreach (var denied in scan.Denied) Program.Log.Warn("could not read " + denied);
                 var scanned = scan;
@@ -421,7 +436,7 @@ public sealed class MainWindow : Window
 
         var hint = new TextBlock
         {
-            Text = "Ctrl+F jumps here · Up and Down move · Enter opens the file · Shift+Enter shows it in its folder · Esc clears",
+            Text = "Ctrl+F jumps here · Up and Down move · Enter opens the file · Shift+Enter shows it in its folder · Delete moves it to the bin · Esc clears",
             FontSize = 11.5,
             Foreground = Dim2,
             Margin = new Thickness(2, 8, 0, 8),
@@ -481,6 +496,13 @@ public sealed class MainWindow : Window
                 if (_searchBox is not null) { _searchBox.Text = ""; RunSearch(""); }
                 e.Handled = true;
                 break;
+            case Key.Delete:
+            {
+                var hit = _selected >= 0 && _selected < _hits.Count ? _hits[_selected] : null;
+                if (hit is not null) DeleteToBin(hit.Path);
+                e.Handled = true;
+                break;
+            }
         }
     }
 
@@ -608,6 +630,53 @@ public sealed class MainWindow : Window
             Program.Log.Warn("could not open " + path + ": " + ex.Message);
             return "Could not open " + Path.GetFileName(path) + ": " + ex.Message;
         }
+    }
+
+    /// <summary>
+    /// Moves one path into the bin after a second keypress. The journal and the bin are the
+    /// same ones cleanup uses, so Restore in the Cleanup view brings it back.
+    /// </summary>
+    private void DeleteToBin(string path)
+    {
+        if (_armedDeletePath != path)
+        {
+            _armedDeletePath = path;
+            Say($"Press Delete again to move {Path.GetFileName(path)} to the bin. Nothing is deleted, and it can be restored.");
+            return;
+        }
+        _armedDeletePath = null;
+        if (!Bin.TryOpen(_root, out var bin, out var problem) || bin is null)
+        {
+            Say(problem ?? "The bin could not be opened.");
+            Program.Log.Warn("delete refused: " + _status.Text);
+            return;
+        }
+        try
+        {
+            var entry = bin.Move(path, "deleted from the window");
+            Program.Log.Info($"moved to the bin: {path} -> {entry.BinPath}");
+            Say($"Moved {Path.GetFileName(path)} to the bin. Restore it from Cleanup. Nothing was deleted.");
+            RefreshAfterChange();
+        }
+        catch (Exception ex)
+        {
+            var (_, sentence) = Failures.Describe(ex, path);
+            Say(sentence);
+            Program.Log.Warn("delete refused: " + sentence);
+        }
+    }
+
+    /// <summary>The tree and the index are stale after a move: read the disk again in the background.</summary>
+    private void RefreshAfterChange()
+    {
+        _index = null;
+        _plan = null;
+        _dupes = null;
+        // The saved copies still list the file that just moved; without this the refresh
+        // would load them first and show the deleted file for a moment.
+        IndexStore.Forget(_root);
+        TreeStore.Forget(_root);
+        StartScan();
     }
 
     /// <summary>Show the file in the folder that holds it. Nothing is opened or changed.</summary>
