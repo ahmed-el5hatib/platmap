@@ -30,7 +30,7 @@ move is journalled before it happens, and Restore puts a file back where it came
 | --- | --- |
 | Read-only scanner | working, 132,828 files in 0.4 s on a Linux tree, ~325,000 files/s |
 | Treemap layout | working, area equals bytes, checked numerically |
-| Folder view | working, drill-in, empty folders listed rather than dropped, every column carrying its own gap, Enter or a double click opens a file with its own program, Delete moves it to the bin after a confirming second press, F2 renames, click a column heading to sort by name, size, item count or modified time, `/` narrows the rows to the names that contain what you type, and Ctrl or Shift with a click picks several rows to move to the bin in one batch |
+| Folder view | working, drill-in, every entry in the folder read from disk so nothing is hidden by the scan, empty folders listed rather than dropped, every column carrying its own gap, Enter or a double click opens a file with its own program, Delete moves it to the bin after a confirming second press, F2 renames, click a column heading to sort by name, size, item count or modified time, `/` narrows the rows to the names that contain what you type, and Ctrl or Shift with a click picks several rows to move to the bin in one batch |
 | Copy, cut and paste | working: Ctrl+C holds the picked rows, Ctrl+X holds them to move, Ctrl+V puts them into the folder on screen; a name that is already there stops it instead of overwriting, a folder copies with everything inside it, and every copy and move goes into the same journal as a delete |
 | Go to a path | working: Ctrl+L opens a one-line box with the current folder in it, Enter jumps there; a path outside the folder being read becomes the new folder, a path to a file opens its folder with that file selected, and a path that does not exist says so and changes nothing |
 | Rename and new folder | working: F2 renames the selected row or search result and leaves the extension out of the selection, Ctrl+Shift+N makes a folder in the folder you are in, both are written to the journal before anything is touched, and a refused name says which rule it broke (empty, a separator, a name Windows keeps for a device) |
@@ -80,6 +80,12 @@ and which way it runs, and the line above it says how many names matched.*
 
 */usr/lib with three folders picked: Ctrl or Shift with a click picks several, the line above
 says how many and how big, and Delete moves the whole batch to the bin in one press pair.*
+
+![The whole of a folder, not only its biggest files](docs/screenshots/full-listing-light.png)
+
+*/usr/lib: all 83 entries, folders and files, empty ones included. The list is read from
+the folder itself when you open it, so nothing is missing because of how the scan stores
+things.*
 
 ![Copying a file into another folder](docs/screenshots/copy-paste-light.png)
 

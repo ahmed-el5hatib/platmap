@@ -6,6 +6,19 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The folder list is the whole folder.** The list used to come from the scan, and the
+  scan keeps only a folder's largest twelve files and at most four hundred children so a
+  big drive fits in memory: `/usr/lib` showed 68 rows for 83 entries, and files you could
+  see in any other file manager were simply not there. The folder view now reads the
+  folder itself when you open it, so every entry is listed, sizes and modified times are
+  current, and dotfiles appear. Folders the scan has measured keep their real size; a
+  folder it never saw shows "—" rather than a false 0 B, and still counts what is directly
+  inside it. The rules are Core (`FolderListing.Read`) with 7 tests: twenty files when the
+  scan kept two, size and time from the disk, a scanned folder's size, an unscanned
+  folder's unknown size, a dotfile, an unreadable folder and a folder that is gone.
+
 ### Fixed
 
 - **An empty folder is in the list.** The walk dropped any folder with nothing in it, so a
