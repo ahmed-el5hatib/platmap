@@ -8,6 +8,53 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **Rename and make a folder.** F2 renames the row you have picked, in the folder view,
+  the map or a search result, with the extension left out of the selection. Ctrl+Shift+N
+  makes a folder in the folder you are in. Both go through the same journal as a move:
+  the intent is on disk before the file system is touched, and a refused name says which
+  rule it broke rather than "invalid name" - empty, a separator, a character Windows
+  forbids, a trailing dot, or a name Windows keeps for a device.
+
+- **Delete to the bin from anywhere.** Delete on a selected row, or on a selected search
+  result, moves the file into the bin: the first press arms it and says what will happen,
+  the second does it. Same journal, same bin, same Restore as the cleanup screen, and the
+  message says so. The tree and the index are refreshed afterwards, and the saved copies
+  are dropped first so a deleted file cannot reappear from disk for a moment.
+
+- **Open a file.** Enter on a file row, or a double click, hands it to whatever Windows
+  uses for it; in search, Enter opens the file and Shift+Enter shows it in its folder.
+  Before this the only thing you could do with a file was look at where it lived.
+  Proven by pressing Enter on a `.txt` in the running app and seeing the system's editor
+  open that file; the log records `opened /tmp/open-test/docs/note.txt`.
+
+### Fixed
+
+- **A change no longer throws you out of the folder you were in.** After a rename, a new
+  folder or a delete, the app re-read the disk and then showed the root of the drive.
+  It now comes back to the same folder, with the row that changed still selected, and it
+  stays in the view you were using instead of falling back to the map.
+
+- **The sidebar no longer says READ-ONLY.** It said that while the app could already move
+  a file to the bin. It now says what changes and what happens to it.
+
+- **Cleanup on a folder the app cannot write to no longer takes the window down.** The
+  bin lives inside the scanned folder, so on a drive root without administrator (the
+  default on `C:\`) creating it threw and the app aborted. It now shows "Cleanup cannot
+  run in this folder" with the reason and a disabled "Cannot move here", and the
+  duplicates are still listed. Found by running the cleanup view against a read-only
+  folder, which is the shape `C:\` has for a normal user on Windows.
+
+- **Long paths on Windows.** The window now declares `longPathAware`, without which a
+  path over 260 characters throws and every folder past it would be reported as
+  unreadable. Real drives have them.
+
+### Earlier, up to 0.1.3
+
+What the 0.1.x releases carried, in one place. Each release note has the
+numbers from the day it was cut.
+
+#### Added
+
 - **Settings, in one small file.** Start folder, folders never proposed for cleanup
   (protected), folders left out of scans, how many search results to ask for, and the
   log level. Saved to `settings.json` in the app's own folder
@@ -16,6 +63,7 @@ All notable changes to this project are recorded here. The format follows
   half-written file. A settings file that cannot be read is renamed aside (never
   deleted), the app starts on the defaults, and it says so. Values outside the usable
   range are brought back rather than obeyed.
+
 - **Names a screen reader can read.** The map canvas, every tile, every folder row and
   every search result carry an accessible name built from the same words the screen
   shows: "photos, 2.6 MB, 57 percent of /tmp/x" with "Folder. Press Enter to open it.",
@@ -23,6 +71,7 @@ All notable changes to this project are recorded here. The format follows
   it." The search field is named "Search every file on this drive". A `--a11y-dump` flag
   prints every accessible name in the window so the names can be checked without a
   screen reader; the output above came from it.
+
 - **The map is kept between runs too.** The walked tree is saved next to the index
   (3.3 MB for 132,828 files) and drawn on the next start while the disk is read again in
   the background; the status line says when the map was saved and that it is refreshing.
@@ -32,6 +81,7 @@ All notable changes to this project are recorded here. The format follows
   files that gap is the whole walk. A missing or damaged tree file is ignored, a save
   writes a temporary file and moves it into place, and a refused folder stays marked as
   refused in the saved tree. Six new tests (106 in total).
+
 - **The index is kept between runs.** It is saved to the app's own folder (one file per
   folder indexed, 17.4 MB for 132,828 files) and loaded on the next start, so search
   works before the scan has finished. Measured on /usr, one core: cold start scans and
@@ -40,6 +90,7 @@ All notable changes to this project are recorded here. The format follows
   the index is ("index from 19:49:45"). A missing or damaged index file is ignored, and
   a save writes a temporary file and moves it into place, so a crash cannot leave a
   half-written index. Six new tests (100 in total).
+
 - **A folder that cannot be read says so.** A path that does not exist, or a walk that
   throws, used to leave the window saying "Reading ..." for ever with an empty header.
   Now it says "Cannot read this folder", names the path and the reason, and offers the
@@ -47,66 +98,141 @@ All notable changes to this project are recorded here. The format follows
   says nothing was read, and the reason goes to the log. Verified on Linux: a missing
   path showed the card and a WARN in the log; typing /usr into its box and pressing
   "Read this folder" scanned it in 1.25 s and drew the map.
+
 - **Keyboard for the map and the folder view.** Arrows move a selection (an accent
   outline on a tile, a tinted row in the list), Enter goes into the selected folder,
   Backspace comes back out, and clicking a tile or a row selects it. The keys are
   taken before any control can swallow them, and a text field keeps its own keys.
+
 - **Column spacing in the folder view.** The item count and the date were running
   together ("802026-12-12 05:07"); every column now keeps its gap.
+
 - **First run, and what happens when a folder cannot be read.** On a first launch the
   map carries a short note saying what the app does, that nothing is deleted, how to
   search, and where the settings and the log live; Got it dismisses it for good and
   records that in the settings file. A folder the walk was refused shows as a card
   above the map naming it ("1 folder could not be read, so its size is missing from
   this map"), and every refused folder is written to the log.
+
 - **A settings screen, and protected folders that actually hold.** The window shows
   the settings file it is using, edits the start folder, the result count and the log
   level, and adds or removes protected and excluded folders, with a Save that reports
   when it saved. Protected folders are now honoured by the cleanup plan itself: a file
   inside one is never proposed for moving, and the plan says why it was kept.
+
 - **A log file a person can send.** One line per event, with the time and the level:
   start, the scan with its file count and seconds, the index build, search failures.
   It rotates at 2 MB and keeps two older files, so it cannot fill a drive, and a log
   that cannot be written never takes the app down with it.
+
 - `Platmap.Cli settings show|set|protect|unprotect|exclude|results|loglevel` and
   `Platmap.Cli log [path|test]`.
+
 - Six new tests on protected folders (94 in total): defaults, round trip, a broken file set aside, values
   clamped, duplicates dropped, log lines and levels, rotation, and an unwritable log.
 
 Measured on /usr: scan logged at 1.20 s for 132,828 files, index built in 0.14 s.
+
 Verified on Linux: pressing Got it removed the note, set `firstRunDone` in
+
 settings.json and logged it; a folder with no read permission produced the card and a
+
 WARN line in the log. Screenshot: `docs/screenshots/first-run-light.png`.
+
 Saving from the screen wrote the file and logged it (`settings saved: 1 protected,
+
 0 excluded, 120 results, log level info`); screenshot in
+
 `docs/screenshots/settings-light.png`.
 
-## [Unreleased]
+- **Whole-machine index and search, in the core.** Every file's name, folder,
+  size and modified time in one index that saves to a single file and loads
+  without a rescan. On a real tree: 132,828 files indexed in 1.41 s including the
+  scan, a 17.4 MB index file, and queries answered in 3-6 ms. Ranking prefers
+  an exact name, then a prefix, then a word inside the name, then a substring, and
+  only then the folder path. Several words must all appear, and a match only in the
+  folder path is dropped when the query has more than one word.
 
-### Added
+- **A word index under the search.** Each file contributes the words in its path;
+  a query word is matched against the dictionary of words (a few hundred thousand)
+  instead of against every file, so only the files holding a matching word are
+  scored. Words match anywhere inside a word, so "photo" still finds
+  "myphoto.jpg". A word that appears in more than a tenth of the drive, a query
+  shorter than two characters, or a query carrying a separator ("usr/lib") falls
+  back to the plain scan, which keeps the answers identical.
 
-- **Delete to the bin from anywhere.** Delete on a selected row, or on a selected search
-  result, moves the file into the bin: the first press arms it and says what will happen,
-  the second does it. Same journal, same bin, same Restore as the cleanup screen, and the
-  message says so. The tree and the index are refreshed afterwards, and the saved copies
-  are dropped first so a deleted file cannot reappear from disk for a moment.
-- **Open a file.** Enter on a file row, or a double click, hands it to whatever Windows
-  uses for it; in search, Enter opens the file and Shift+Enter shows it in its folder.
-  Before this the only thing you could do with a file was look at where it lived.
-  Proven by pressing Enter on a `.txt` in the running app and seeing the system's editor
-  open that file; the log records `opened /tmp/open-test/docs/note.txt`.
+- `Platmap.Cli index <root> <out.idx>` and `Platmap.Cli search <idx> "<query>"`.
+  `--scan` forces the plain scan so the two paths can be compared.
 
-### Fixed
+- **Search in the window.** A search field over the whole drive: type, and every
+  file whose name or folder holds all of the words appears with its size, its
+  folder, and the reason it matched ("the name is exactly this", "the name starts
+  with it", "the folder path contains it"). Up and Down move, Enter shows the file
+  in its folder, Esc clears, Ctrl+F jumps to the field. Measured on /usr in the
+  window: "font" answered in 7.7 ms over 132,828 files, "egypt" in 2.5 ms. The
+  index is built in the background after the scan, so the window stays usable
+  while it is built.
 
-- **Cleanup on a folder the app cannot write to no longer takes the window down.** The
-  bin lives inside the scanned folder, so on a drive root without administrator (the
-  default on `C:\`) creating it threw and the app aborted. It now shows "Cleanup cannot
-  run in this folder" with the reason and a disabled "Cannot move here", and the
-  duplicates are still listed. Found by running the cleanup view against a read-only
-  folder, which is the shape `C:\` has for a normal user on Windows.
-- **Long paths on Windows.** The window now declares `longPathAware`, without which a
-  path over 260 characters throws and every folder past it would be reported as
-  unreadable. Real drives have them.
+- **Storage map.** A read-only walk of a folder tree, drawn as a treemap where a
+  tile's area is exactly the number of bytes it stands for. Drill in, go back,
+  and the map answers the question the tree cannot: where the space went.
+
+- **Folder view.** The same data as a sortable list: name, size, share of the
+  folder, item count, modified time. Double click to descend.
+
+- **Duplicate finder.** Size groups first, then a 64 KB head hash, then a full
+  hash. A group is only called exact when every member was hashed in full;
+  anything matched on a prefix is labelled that way and can never be cleaned.
+
+- **Suggestion engine.** Read-only proposals with their evidence, their risk and
+  a sentence about what goes wrong if the call was wrong. Protected paths are
+  filtered in code, so a folder you name is never proposed.
+
+- **Journal and bin.** An intent is written and flushed to disk before a file
+  moves; a second line records what happened. A run killed in between is read
+  back on the next start and either completed or reported as never having
+  happened. The bin lives inside the scanned root, so a move is a rename.
+
+- **Cleanup gate.** Re-reads every file (size, modified time, fresh hash) at the
+  moment of the move, refuses anything that changed, refuses links and junctions,
+  and never proposes the whole duplicate group.
+
+- **Measurement tool.** A small console app that walks a drive and reports files,
+  seconds and the slowest folders, for deciding whether the fast path is needed.
+
+- 65 unit tests, plus a harness that kills the process mid-move on purpose and
+  checks that nothing was lost.
+
+- **Cleanup screen.** Review what could go, see which copy is kept and which moves, arm
+  the button and confirm inline, then find the moved files in the bin with Restore on
+  each. The screen calls the core through `Platmap.Cli`, so the journal, the bin and the
+  four gates have exactly one implementation.
+
+- **The bin is excluded from its own scans.** Files already in the bin were coming back
+  as duplicate groups on the next plan; a regression test now plans, moves, re-plans and
+  asserts nothing is offered twice.
+
+#### Changed
+
+- The index file is now format 3, carrying the word dictionary: 17.4 MB instead
+  of 11.3 MB on the same tree, and it loads in 90 ms instead of 65 ms. Format 2
+  files still load; they rebuild the word index on load.
+
+### Known limits
+
+- **Nothing has been run on Windows yet.** Everything here was built, tested and
+  screenshotted on Linux under a virtual display. The installer exists and its install,
+  launch and uninstall steps have never been carried out on Windows.
+- **Search reads names, not contents.** The word index is built from every file's path,
+  so a word inside a document is not found.
+- **A rename is recorded, not undoable from the app.** The journal holds both names and
+  the log says what happened, but there is no "undo rename" button yet.
+- **The first scan reads the file system.** The NTFS index reader (the MFT) is designed
+  but not written, so the first walk of a large drive takes as long as the disk takes.
+- **Dark theme lives in `prototype/` only.** The app draws light; dark is the next screen
+  to bring over.
+- **No Explorer integration, no clipboard watching.** Not built, not planned for this
+  version.
 
 ## [0.1.3] - 2026-12-13
 
@@ -136,52 +262,6 @@ Launch from disk, keyboard, settings, log, error states, and the fixes below. Se
 Search in the window, and the word index under it. See
 [docs/RELEASE-0.1.2.md](docs/RELEASE-0.1.2.md).
 
-## [Unreleased]
-
-### Added
-
-- **Whole-machine index and search, in the core.** Every file's name, folder,
-  size and modified time in one index that saves to a single file and loads
-  without a rescan. On a real tree: 132,828 files indexed in 1.41 s including the
-  scan, a 17.4 MB index file, and queries answered in 3-6 ms. Ranking prefers
-  an exact name, then a prefix, then a word inside the name, then a substring, and
-  only then the folder path. Several words must all appear, and a match only in the
-  folder path is dropped when the query has more than one word.
-- **A word index under the search.** Each file contributes the words in its path;
-  a query word is matched against the dictionary of words (a few hundred thousand)
-  instead of against every file, so only the files holding a matching word are
-  scored. Words match anywhere inside a word, so "photo" still finds
-  "myphoto.jpg". A word that appears in more than a tenth of the drive, a query
-  shorter than two characters, or a query carrying a separator ("usr/lib") falls
-  back to the plain scan, which keeps the answers identical.
-- `Platmap.Cli index <root> <out.idx>` and `Platmap.Cli search <idx> "<query>"`.
-  `--scan` forces the plain scan so the two paths can be compared.
-
-- **Search in the window.** A search field over the whole drive: type, and every
-  file whose name or folder holds all of the words appears with its size, its
-  folder, and the reason it matched ("the name is exactly this", "the name starts
-  with it", "the folder path contains it"). Up and Down move, Enter shows the file
-  in its folder, Esc clears, Ctrl+F jumps to the field. Measured on /usr in the
-  window: "font" answered in 7.7 ms over 132,828 files, "egypt" in 2.5 ms. The
-  index is built in the background after the scan, so the window stays usable
-  while it is built.
-
-### Changed
-
-- The index file is now format 3, carrying the word dictionary: 17.4 MB instead
-  of 11.3 MB on the same tree, and it loads in 90 ms instead of 65 ms. Format 2
-  files still load; they rebuild the word index on load.
-
-### Known limits
-
-- Search is still measured on one core: a selective word answers in 3-6 ms, a
-  word common enough to match most of the drive in about 60 ms, the same as the
-  scan. On a machine with more cores the scan gets faster too; that has not been
-  measured.
-- Search has been run and screenshotted on Linux under a virtual display, not on
-  Windows yet. Typing, Up/Down and the result list are exercised; Enter (reveal in
-  folder) and Ctrl+F are written but not yet exercised.
-
 ## [0.1.1] - 2026-12-13
 
 Native desktop build. The interface is an Avalonia window, not a browser page: no
@@ -197,50 +277,3 @@ First downloadable Windows build: unzip, double click `platmap.exe`, and the rea
 screens open in your browser at a local address. It has not been launched on
 Windows yet; see [docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md) for exactly what
 has been run where.
-
-## [Unreleased]
-
-Nothing installable yet. The core is a library with tests, and the interface
-still runs as a local prototype. No release tag until there is something you
-can download and run.
-
-### Added
-
-- **Storage map.** A read-only walk of a folder tree, drawn as a treemap where a
-  tile's area is exactly the number of bytes it stands for. Drill in, go back,
-  and the map answers the question the tree cannot: where the space went.
-- **Folder view.** The same data as a sortable list: name, size, share of the
-  folder, item count, modified time. Double click to descend.
-- **Duplicate finder.** Size groups first, then a 64 KB head hash, then a full
-  hash. A group is only called exact when every member was hashed in full;
-  anything matched on a prefix is labelled that way and can never be cleaned.
-- **Suggestion engine.** Read-only proposals with their evidence, their risk and
-  a sentence about what goes wrong if the call was wrong. Protected paths are
-  filtered in code, so a folder you name is never proposed.
-- **Journal and bin.** An intent is written and flushed to disk before a file
-  moves; a second line records what happened. A run killed in between is read
-  back on the next start and either completed or reported as never having
-  happened. The bin lives inside the scanned root, so a move is a rename.
-- **Cleanup gate.** Re-reads every file (size, modified time, fresh hash) at the
-  moment of the move, refuses anything that changed, refuses links and junctions,
-  and never proposes the whole duplicate group.
-- **Measurement tool.** A small console app that walks a drive and reports files,
-  seconds and the slowest folders, for deciding whether the fast path is needed.
-- 65 unit tests, plus a harness that kills the process mid-move on purpose and
-  checks that nothing was lost.
-
-- **Cleanup screen.** Review what could go, see which copy is kept and which moves, arm
-  the button and confirm inline, then find the moved files in the bin with Restore on
-  each. The screen calls the core through `Platmap.Cli`, so the journal, the bin and the
-  four gates have exactly one implementation.
-- **The bin is excluded from its own scans.** Files already in the bin were coming back
-  as duplicate groups on the next plan; a regression test now plans, moves, re-plans and
-  asserts nothing is offered twice.
-
-### Known gaps
-
-- No Windows build yet: the core runs and is tested on Linux, and the WinUI 3
-  shell that will wrap it needs Windows to build.
-- The MFT reader for NTFS is designed but not written.
-- No screen can delete anything: cleanup only moves files into the bin.
-- The cleanup screen runs in the Python prototype; the WinUI 3 version is next.

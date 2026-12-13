@@ -13,27 +13,27 @@ public static class Failures
     public const string Locked = "another program has the file open";
 
     /// <summary>Short code for tests and logs, and the sentence for the screen.</summary>
-    public static (string Code, string Sentence) Describe(Exception ex, string? path = null)
+    public static (string Code, string Sentence) Describe(Exception ex, string? path = null, string past = "moved", string noun = "move")
     {
         var where = string.IsNullOrWhiteSpace(path) ? "" : " (" + path + ")";
         switch (ex)
         {
             case UnauthorizedAccessException:
-                return (NoPermission, "This folder does not allow changes" + where + ". Nothing was moved. Try a folder you own, or run as administrator.");
+                return (NoPermission, "This folder does not allow changes" + where + ". Nothing was " + past + ". Try a folder you own, or run as administrator.");
             case FileNotFoundException or DirectoryNotFoundException:
-                return (Gone, "That file or folder is gone" + where + ". Nothing was moved.");
+                return (Gone, "That file or folder is gone" + where + ". Nothing was " + past + ".");
             case NotSupportedException:
-                return (DifferentDrive, ex.Message + " Nothing was moved.");
+                return (DifferentDrive, ex.Message + " Nothing was " + past + ".");
             case IOException io when IsDiskFull(io):
-                return (DiskFull, "The drive is full" + where + ". Nothing was moved. Free some space and try again.");
+                return (DiskFull, "The drive is full" + where + ". Nothing was " + past + ". Free some space and try again.");
             case IOException io when IsSharing(io):
-                return (Locked, "Another program is using that file" + where + ". Close it and try again. Nothing was moved.");
+                return (Locked, "Another program is using that file" + where + ". Close it and try again. Nothing was " + past + ".");
             case IOException:
-                return ("io", "The move did not finish" + where + ": " + ex.Message + ". Nothing was moved.");
+                return ("io", "The " + noun + " did not finish" + where + ": " + ex.Message + ". Nothing was " + past + ".");
             case InvalidOperationException:
                 return ("refused", ex.Message);
             default:
-                return ("other", "Something went wrong" + where + ": " + ex.Message + ". Nothing was moved.");
+                return ("other", "Something went wrong" + where + ": " + ex.Message + ". Nothing was " + past + ".");
         }
     }
 
