@@ -42,6 +42,26 @@ The cleanup slice has not shipped, and will not, until the journal and the bin b
 it are proven. They are: 8 killed runs, no files lost, everything restored. The button
 that uses them is still unbuilt, which is the honest state of the destructive path.
 
+## A measurement that stopped a feature
+
+The launch path was measured on a synthetic tree of 200,000 files in 2,020 folders
+(`Platmap.Measure reuse <root>` reproduces it):
+
+| Pass | Time | What it does |
+| --- | --- | --- |
+| Full walk (shipped) | 0.43-0.46 s | reads every file's size and time |
+| Reuse unchanged folders | 0.025 s | reads only each folder's modified time, keeps the saved file list for folders that did not move |
+
+Seventeen times faster, and it was not shipped, because of what it would have said.
+Changing a file in place from 5,000 to 9,000 bytes left its folder's modified time
+untouched, and the reuse pass reported that folder as unchanged: it would have kept
+showing the old size. A folder that vanishes is caught (its parent moves), a root that
+is gone throws and has to fall back to a full walk, and a different disk at the same
+path makes every saved folder look gone. The first case alone is a silently wrong
+number, which is the one thing this project does not ship.
+
+So the full walk stays, in the background, with the saved map on screen while it runs.
+
 ## Reporting
 
 One short message per landed slice, with its screenshot and its real numbers, as it
