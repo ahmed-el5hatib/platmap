@@ -6,7 +6,26 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Copy, cut and paste between folders.** Ctrl+C holds the picked rows, Ctrl+X holds
+  them to move, Ctrl+V puts them into the folder on screen, and the line above the rows
+  says what landed and how big it is ("Copied 1 item (234.4 KB) into inbox."). A folder
+  copies with everything inside it, and every copy and move goes through the same journal
+  as a delete, written before the file system is touched. A name that is already in the
+  destination stops that item instead of overwriting it, and the sentence names the file
+  and the reason; the rest of the batch still goes. Copying a folder into itself, pasting
+  a row back into the folder it is already in, and a source that has gone each get their
+  own sentence. The rules are Core (`Edits.CopyTo`, `Edits.MoveTo`, `Transfers.To`) with
+  10 tests: the bytes in both places, the journal entry, a taken name, pasting where it
+  already is, a folder into itself, a folder with its contents, a missing file in the
+  batch, the summary wording, an empty batch, and the same file twice. 161 tests pass.
+
+Proven in the running app on Linux: Ctrl+C on a.bin, Enter into inbox, Ctrl+V, and the
+log reads `copy: 1 of 1 items into /tmp/demo-copy2/inbox, 500000 bytes`; Ctrl+X on b.bin
+and Ctrl+V inside docs moved it, and the log reads `move: 1 of 1 items into
+/tmp/demo-copy2/docs, 200000 bytes`; pasting a file back into its own folder answered
+"a.bin: It is already in /tmp/demo-copy2. Nothing was copied."
 
 ## [0.1.4] - 2026-12-13
 

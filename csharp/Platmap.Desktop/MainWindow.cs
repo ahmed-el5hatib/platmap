@@ -64,6 +64,11 @@ public sealed class MainWindow : Window
     // keeps the same files picked. The cursor (_folderSelected) is always one of them.
     private readonly List<string> _folderPicked = new();
     private string? _armedDeleteSet;
+
+    // Copy and cut put paths here rather than in the system clipboard: this is one app
+    // moving its own files, and a paste must go through the journal.
+    private readonly List<string> _clipboard = new();
+    private bool _clipboardCut;
     private readonly TextBlock _filterCount = new() { FontSize = 11.5, Foreground = Dim2, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox _filterBox = new()
     {
@@ -206,6 +211,12 @@ public sealed class MainWindow : Window
         var focused = FocusManager?.GetFocusedElement();
         if (focused is TextBox box && !box.IsEffectivelyVisible) focused = null;   // a closed prompt must not keep the keys
         if (focused is TextBox or ComboBox or Avalonia.Controls.Primitives.SelectingItemsControl) return;
+        if (_view == "folder" && e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            if (e.Key == Key.C) { ClipPicked(cut: false); e.Handled = true; return; }
+            if (e.Key == Key.X) { ClipPicked(cut: true); e.Handled = true; return; }
+            if (e.Key == Key.V) { PasteIntoFolder(); e.Handled = true; return; }
+        }
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
             OpenFilter();
@@ -1656,7 +1667,7 @@ public sealed class MainWindow : Window
             };
             rows.Children.Add(row);
         }
-        Scroll(rows, "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin");
+        Scroll(rows, "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin");
     }
 
     /// <summary>How many rows are picked and how big they are, or nothing when it is just the cursor row.</summary>
@@ -1710,6 +1721,50 @@ public sealed class MainWindow : Window
         foreach (var c in _folderOrder) _folderPicked.Add(c.Path);
         if (_folderSelected < 0 && _folderOrder.Count > 0) _folderSelected = 0;
         ShowFolder();
+    }
+
+    private List<string> PickedPaths()
+    {
+        var picked = _folderOrder.Where(c => _folderPicked.Contains(c.Path)).Select(c => c.Path).ToList();
+        if (picked.Count == 0 && _folderSelected >= 0 && _folderSelected < _folderOrder.Count)
+            picked.Add(_folderOrder[_folderSelected].Path);
+        return picked;
+    }
+
+    /// <summary>Ctrl+C and Ctrl+X: hold the picked rows, and say what will happen on paste.</summary>
+    private void ClipPicked(bool cut)
+    {
+        var picked = PickedPaths();
+        if (picked.Count == 0) { Say("Pick a row first, then Ctrl+C to copy it or Ctrl+X to cut it."); return; }
+        long bytes = _folderOrder.Where(c => _folderPicked.Contains(c.Path)).Sum(c => c.Bytes);
+        _clipboard.Clear();
+        _clipboard.AddRange(picked);
+        _clipboardCut = cut;
+        var what = picked.Count == 1 ? "1 item" : picked.Count + " items";
+        Say(cut
+            ? $"{what} ({Units.Human(bytes)}) ready to move. Ctrl+V puts it in the folder you are in."
+            : $"{what} ({Units.Human(bytes)}) on the clipboard. Ctrl+V copies it into the folder you are in.");
+    }
+
+    /// <summary>Ctrl+V: copy or move the held rows into the folder on screen, through the journal.</summary>
+    private void PasteIntoFolder()
+    {
+        if (_clipboard.Count == 0) { Say("Nothing is on the clipboard. Ctrl+C copies the picked rows, Ctrl+X cuts them."); return; }
+        if (_node is null) { Say("Open a folder first, then paste."); return; }
+        if (!TryBin(out var bin)) return;
+
+        var into = _node.Path;
+        var result = Transfers.To(new Edits(bin!.Journal), _clipboard, into, copy: !_clipboardCut);
+        Program.Log.Info($"{(result.Copied ? "copy" : "move")}: {result.Done} of {result.Total} items into {into}, {result.Bytes} bytes");
+        Say(result.Summary);
+        if (result.Done > 0)
+        {
+            _selectAfterRefresh = Path.Combine(into, Path.GetFileName(_clipboard[0].TrimEnd(Path.DirectorySeparatorChar)));
+            _folderSelected = -1;
+            _folderPicked.Clear();
+        }
+        if (_clipboardCut && result.AllDone) _clipboard.Clear();
+        RefreshAfterChange();
     }
 
     /// <summary>

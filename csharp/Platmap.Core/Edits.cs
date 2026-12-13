@@ -87,6 +87,100 @@ public sealed class Edits
         return new EditResult(true, "Made the folder " + name + ".", target);
     }
 
+    /// <summary>
+    /// Puts a file or a folder into another folder. Same journal as a rename: the intent
+    /// is written and flushed before the file system is touched. A name that is already
+    /// there stops it, and nothing is overwritten.
+    /// </summary>
+    public EditResult MoveTo(string path, string destinationFolder, string? reason = null)
+        => Transfer(path, destinationFolder, copy: false, reason ?? "moved");
+
+    /// <summary>
+    /// Copies a file or a whole folder into another folder. The original is never touched,
+    /// and a name that is already there stops it.
+    /// </summary>
+    public EditResult CopyTo(string path, string destinationFolder, string? reason = null)
+        => Transfer(path, destinationFolder, copy: true, reason ?? "copied");
+
+    private EditResult Transfer(string path, string destinationFolder, bool copy, string reason)
+    {
+        var source = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
+        var into = Path.GetFullPath(destinationFolder);
+        bool isDir = Directory.Exists(source);
+        if (!isDir && !File.Exists(source))
+            return new EditResult(false, "That file or folder is gone. Nothing was " + Past(copy) + ".");
+
+        if (!Directory.Exists(into))
+            return new EditResult(false, "The folder it was going into is gone. Nothing was " + Past(copy) + ".");
+
+        var name = Path.GetFileName(source);
+        var parent = Path.GetDirectoryName(source);
+        if (parent is not null && string.Equals(Path.GetFullPath(parent), into, StringComparison.Ordinal))
+            return new EditResult(false, "It is already in " + into + ". Nothing was " + Past(copy) + ".");
+
+        if (isDir && SuggestionEngine.Under(into, source))
+            return new EditResult(false, "A folder cannot be put inside itself. Nothing was " + Past(copy) + ".");
+
+        var target = Path.Combine(into, name);
+        if (File.Exists(target) || Directory.Exists(target))
+            return new EditResult(false, Path.GetFileName(into) + " already has something called " + name + ". Nothing was " + Past(copy) + ".");
+
+        long bytes = SizeOf(source, isDir);
+        var id = NewId();
+        _journal.Begin(id, copy ? JournalOp.Create : JournalOp.Move, source, target, bytes, reason);
+        try
+        {
+            if (copy)
+            {
+                if (isDir) CopyFolder(source, target);
+                else File.Copy(source, target);
+            }
+            else
+            {
+                if (isDir) Directory.Move(source, target);
+                else File.Move(source, target);
+            }
+        }
+        catch (Exception ex)
+        {
+            _journal.Finish(id, "failed", ex.Message);
+            var (_, sentence) = Failures.Describe(ex, source, past: Past(copy), noun: copy ? "copy" : "move");
+            return new EditResult(false, sentence);
+        }
+        _journal.Finish(id, "done");
+        return new EditResult(true, (copy ? "Copied " : "Moved ") + name + " into " + Path.GetFileName(into) + ".", target);
+    }
+
+    private static string Past(bool copy) => copy ? "copied" : "moved";
+
+    internal static long SizeOf(string path, bool isDir)
+    {
+        try
+        {
+            if (!isDir) return new FileInfo(path).Length;
+            long total = 0;
+            foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+            {
+                try { total += new FileInfo(file).Length; } catch { }
+            }
+            return total;
+        }
+        catch { return 0; }
+    }
+
+    private static void CopyFolder(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var dir in Directory.EnumerateDirectories(from, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, dir)));
+        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        {
+            var destination = Path.Combine(to, Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(file, destination, overwrite: false);
+        }
+    }
+
     private static string NewId() =>
         DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N")[..6];
 }
