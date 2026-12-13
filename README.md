@@ -30,9 +30,9 @@ move is journalled before it happens, and Restore puts a file back where it came
 | --- | --- |
 | Read-only scanner | working, 132,828 files in 0.4 s on a Linux tree, ~325,000 files/s |
 | Treemap layout | working, area equals bytes, checked numerically |
-| Folder view | working, drill-in, every column carrying its own gap |
+| Folder view | working, drill-in, every column carrying its own gap, Enter or a double click opens a file with its own program |
 | Duplicate finder | working, 1,327 groups and 674.5 MB found on /usr |
-| Search | working in the window: 132,828 files indexed, a selective word answered in 3-8 ms (about 60 ms for a word that matches most of the drive), each row saying why it matched |
+| Search | working in the window: 132,828 files indexed, a selective word answered in 3-8 ms (about 60 ms for a word that matches most of the drive), each row saying why it matched; Enter opens the file, Shift+Enter shows it in its folder |
 | Saved index and map | working: the walk and the index are written to disk and loaded on the next start, so the map is drawn and search answers before the disk has been read again |
 | Keyboard | working across search, the map and the folder view: arrows move a selection, Enter goes in, Backspace comes out, Ctrl+F jumps to search |
 | Settings screen | working: start folder, folders never proposed for cleanup, folders left out of scans, result count, log level, saved to `settings.json` |
