@@ -8,8 +8,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
-- **Drag a row onto a folder in the other pane.** The mouse version of F6: press on a row,
-  drag it, and drop it on a folder row in the second pane to move it there. What moves is
+- **Drag a row onto a folder in the other pane, either direction.** The mouse version of F6:
+  press on a row, drag it, and drop it on a folder row on the other side to move it there.
+  Both directions use one helper, so a drop behaves the same whichever side it lands on, and
+  a drop that makes no sense is refused with a sentence: dragging `src` onto a folder inside
+  it answered "src: A folder cannot be put inside itself. Nothing was moved." What moves is
   whatever is picked when the drag starts, so Ctrl with a click picks several and drags them
   together, and a drop goes through the same `Transfers.To` and the same journal as a paste.
   The drag starts from the window rather than the row because the list is rebuilt on the
@@ -17,7 +20,9 @@ All notable changes to this project are recorded here. The format follows
   running app on Linux: `b.bin` dragged from /tmp/demo9/src onto `dest` in the second pane,
   the log reads `move: 1 of 1 items into /tmp/demo9/dest, 120000 bytes` followed by
   `drag of 1 item(s) ended with Move`, and the status line reads "Moved 1 item (117.2 KB)
-  into dest." 180 tests pass.
+  into dest." The other direction was proven the same way: `dest` dragged out of the second
+  pane onto `reports` in the list, log `move: 1 of 1 items into /tmp/demo9/src/reports,
+  520000 bytes`, status "Moved 1 item (507.8 KB) into reports." 180 tests pass.
 
 - **Two panes side by side.** A second folder beside the list, with its own rows, its own
   sort and its own picks, so a move or a copy does not need a walk: pick rows on one side,

@@ -1825,6 +1825,7 @@ public sealed class MainWindow : Window
                     if (e.GetCurrentPoint(row).Properties.IsLeftButtonPressed) NoteDragStart();
                 }
             };
+            if (!c.IsFile) AllowDropOn(row, c.Path, DropInto);
             rows.Children.Add(row);
         }
         var hint = _split
@@ -2342,6 +2343,27 @@ public sealed class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Makes a row a drop target for rows dragged from the other pane. One helper for both
+    /// directions, so a drop behaves the same whichever side it lands on.
+    /// </summary>
+    internal static void AllowDropOn(Control row, string folder, Action<string, List<string>> drop)
+    {
+        DragDrop.SetAllowDrop(row, true);
+        row.AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            if (!e.Data.Contains(DragFormatName)) return;
+            e.DragEffects = DragDropEffects.Move;
+            e.Handled = true;
+        });
+        row.AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            if (e.Data.Get(DragFormatName) is not string text) return;
+            e.Handled = true;
+            drop(folder, text.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList());
+        });
+    }
+
     /// <summary>What to do when rows are dropped on a folder: the same move as F6.</summary>
     private void DropInto(string folder, List<string> paths)
     {
@@ -2423,6 +2445,7 @@ public sealed class MainWindow : Window
                 Changed = () => { if (_view == "folder") ShowFolder(); },
                 Activated = () => { _sideActive = true; },
                 DropInto = DropInto,
+                BeginDrag = paths => { _dragPaths.Clear(); _dragPaths.AddRange(paths); _dragFrom = _lastPointer; },
             };
             Program.Log.Info("second pane opened on " + _side.Folder);
         }

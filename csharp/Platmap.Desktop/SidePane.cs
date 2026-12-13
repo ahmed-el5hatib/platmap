@@ -39,6 +39,9 @@ public sealed class SidePane
     /// <summary>Rows were dropped on a folder here: the folder, and the paths dropped.</summary>
     public Action<string, List<string>> DropInto { get; set; } = (_, _) => { };
 
+    /// <summary>A press here may become a drag: the window tracks the pointer and starts it.</summary>
+    public Action<List<string>> BeginDrag { get; set; } = _ => { };
+
     public SidePane(string folder)
     {
         Folder = folder;
@@ -241,23 +244,7 @@ public sealed class SidePane
     }
 
     /// <summary>A folder row here takes rows dragged from the other pane and moves them in.</summary>
-    private void AcceptDrop(Control row, string folder)
-    {
-        DragDrop.SetAllowDrop(row, true);
-        row.AddHandler(DragDrop.DragOverEvent, (_, e) =>
-        {
-            if (!e.Data.Contains(MainWindow.DragFormatName)) return;
-            e.DragEffects = DragDropEffects.Move;
-            e.Handled = true;
-        });
-        row.AddHandler(DragDrop.DropEvent, (_, e) =>
-        {
-            if (e.Data.Get(MainWindow.DragFormatName) is not string text) return;
-            var paths = text.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
-            e.Handled = true;
-            DropInto(folder, paths);
-        });
-    }
+    private void AcceptDrop(Control row, string folder) => MainWindow.AllowDropOn(row, folder, DropInto);
 
     private Control RowFor(Node c, double total)
     {
@@ -291,6 +278,7 @@ public sealed class SidePane
             }
             Cursor = at;
             Changed();
+            if (e.GetCurrentPoint(row).Properties.IsLeftButtonPressed) BeginDrag(PickedPaths());
         };
         return row;
     }
