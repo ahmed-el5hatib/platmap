@@ -159,6 +159,7 @@ public sealed class MainWindow : Window
                 {
                     var chosen = _folderOrder[_folderSelected];
                     if (chosen.Children.Count > 0) { _up.Push(_node!); _node = chosen; _folderSelected = -1; ShowFolder(); }
+                    else { var problem = OpenPath(chosen.Path); _status.Text = problem.Length == 0 ? "Opened " + chosen.Name : problem; }
                 }
                 e.Handled = true;
                 break;
@@ -420,7 +421,7 @@ public sealed class MainWindow : Window
 
         var hint = new TextBlock
         {
-            Text = "Ctrl+F jumps here · Up and Down move · Enter opens the folder that holds the file · Esc clears",
+            Text = "Ctrl+F jumps here · Up and Down move · Enter opens the file · Shift+Enter shows it in its folder · Esc clears",
             FontSize = 11.5,
             Foreground = Dim2,
             Margin = new Thickness(2, 8, 0, 8),
@@ -462,10 +463,20 @@ public sealed class MainWindow : Window
                 e.Handled = true;
                 break;
             case Key.Enter:
-                if (_selected >= 0 && _selected < _hits.Count) Reveal(_hits[_selected].Path);
-                else if (_hits.Count > 0) { _selected = 0; Reveal(_hits[0].Path); }
+            {
+                var hit = _selected >= 0 && _selected < _hits.Count ? _hits[_selected] : _hits.FirstOrDefault();
+                if (hit is not null)
+                {
+                    if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) Reveal(hit.Path);
+                    else
+                    {
+                        var problem = OpenPath(hit.Path);
+                        _status.Text = problem.Length == 0 ? "Opened " + Path.GetFileName(hit.Path) : problem;
+                    }
+                }
                 e.Handled = true;
                 break;
+            }
             case Key.Escape:
                 if (_searchBox is not null) { _searchBox.Text = ""; RunSearch(""); }
                 e.Handled = true;
@@ -574,6 +585,29 @@ public sealed class MainWindow : Window
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = g,
         };
+    }
+
+    /// <summary>
+    /// Hands the file to whatever the system uses for it: ShellExecute on Windows, the
+    /// desktop handler elsewhere. Returns the sentence to show, empty when it worked.
+    /// </summary>
+    private string OpenPath(string path)
+    {
+        try
+        {
+            if (!File.Exists(path) && !Directory.Exists(path)) return "That file is gone: " + path;
+            if (OperatingSystem.IsWindows())
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            else
+                Process.Start(new ProcessStartInfo("xdg-open", "\"" + path + "\"") { UseShellExecute = true });
+            Program.Log.Info("opened " + path);
+            return "";
+        }
+        catch (Exception ex)
+        {
+            Program.Log.Warn("could not open " + path + ": " + ex.Message);
+            return "Could not open " + Path.GetFileName(path) + ": " + ex.Message;
+        }
     }
 
     /// <summary>Show the file in the folder that holds it. Nothing is opened or changed.</summary>
@@ -1032,7 +1066,11 @@ public sealed class MainWindow : Window
                 spoken: $"{name}, {size}, {share:0.0} percent of the folder, {items} {(c.IsFile ? "" : (c.ItemCount == 1 ? "item" : "items"))}, modified {when}");
             row.PointerPressed += (_, e) =>
             {
-                if (e.ClickCount >= 2 && c.Children.Count > 0) { _up.Push(_node!); _node = c; _folderSelected = -1; ShowFolder(); }
+                if (e.ClickCount >= 2)
+                {
+                    if (c.Children.Count > 0) { _up.Push(_node!); _node = c; _folderSelected = -1; ShowFolder(); }
+                    else { var problem = OpenPath(c.Path); _status.Text = problem.Length == 0 ? "Opened " + c.Name : problem; }
+                }
                 else { _folderSelected = _folderOrder.IndexOf(c); ShowFolder(); }
             };
             rows.Children.Add(row);

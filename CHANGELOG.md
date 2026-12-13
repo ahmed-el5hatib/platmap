@@ -83,6 +83,14 @@ Saving from the screen wrote the file and logged it (`settings saved: 1 protecte
 
 ## [Unreleased]
 
+### Added
+
+- **Open a file.** Enter on a file row, or a double click, hands it to whatever Windows
+  uses for it; in search, Enter opens the file and Shift+Enter shows it in its folder.
+  Before this the only thing you could do with a file was look at where it lived.
+  Proven by pressing Enter on a `.txt` in the running app and seeing the system's editor
+  open that file; the log records `opened /tmp/open-test/docs/note.txt`.
+
 ### Fixed
 
 - **Cleanup on a folder the app cannot write to no longer takes the window down.** The
