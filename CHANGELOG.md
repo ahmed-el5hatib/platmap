@@ -6,6 +6,15 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two panes took the window down on the second redraw.** The pane that stays mounted
+  between redraws was added to a new panel without being taken out of the old one, so any
+  second render with two panes open threw "The control Grid already has a visual parent
+  Grid" and closed the app: an arrow key was enough. It is detached before it is re-added.
+  Proven in the running app on Linux: with two panes open from the start, five arrow keys, a
+  Tab, two more arrows, F5 and another Tab left both panes drawn and the window alive.
+
 ### Added
 
 - **A filter box in the second pane.** A long folder in the other pane is unusable without

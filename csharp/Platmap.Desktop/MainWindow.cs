@@ -2418,6 +2418,10 @@ public sealed class MainWindow : Window
             // The second pane is built once and then kept mounted, so typing in its filter
             // box is not interrupted by the window redrawing around it.
             _splitGrid ??= BuildSplitGrid();
+            // The split grid outlives one redraw, so it is taken out of the panel it was in
+            // before it is added to the new one; without this the second redraw threw
+            // "The control Grid already has a visual parent Grid" and took the window down.
+            if (_splitGrid.Parent is Panel oldParent) oldParent.Children.Remove(_splitGrid);
             _leftHost!.Content = left;
             _rightHost!.Content ??= _side.Build(_sideActive);
             _side.Update(_sideActive);
