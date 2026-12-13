@@ -69,6 +69,14 @@ public sealed class MainWindow : Window
     private bool _split = Program.Settings.SplitView;
     private SidePane? _side;
     private bool _sideActive;
+
+    /// <summary>The drag in flight: where the pointer went down and whether a drag has begun.</summary>
+    private Point? _dragFrom;
+    private Point? _lastPointer;
+    private readonly List<string> _dragPaths = new();
+    private bool _dragging;
+    internal const string DragFormatName = "platmap-paths";
+    private const string DragFormat = DragFormatName;
     private string? _armedDeleteSet;
     private string? _armedEmptyBin;
 
@@ -157,6 +165,8 @@ public sealed class MainWindow : Window
         // Tunnel, not bubble: arrow keys are otherwise eaten by whatever control has
         // focus (a sidebar button swallows them for focus navigation).
         AddHandler(KeyDownEvent, OnWindowKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        PointerMoved += OnWindowPointerMoved;
+        PointerReleased += (_, _) => { _dragFrom = null; _dragPaths.Clear(); };
     }
 
     internal static IBrush Solid(string hex) => new SolidColorBrush(Color.Parse(hex));
@@ -1812,6 +1822,7 @@ public sealed class MainWindow : Window
                     else if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) PickToggle(at);
                     else PickOnly(at);
                     ShowFolder();
+                    if (e.GetCurrentPoint(row).Properties.IsLeftButtonPressed) NoteDragStart();
                 }
             };
             rows.Children.Add(row);
@@ -2286,6 +2297,60 @@ public sealed class MainWindow : Window
         _content.Children.Add(grid);
     }
 
+    // ---------- dragging rows ----------
+
+    /// <summary>
+    /// Dragging a row is the mouse version of F6: the row follows the pointer and lands in
+    /// the folder it is dropped on. The press that starts a drag is also the press that
+    /// picks the row, and the list is rebuilt on that press, so the press records what is
+    /// picked and one window-level mover starts the drag from there.
+    /// </summary>
+    private void NoteDragStart()
+    {
+        _dragPaths.Clear();
+        _dragPaths.AddRange(PickedPaths());
+        _dragFrom = _lastPointer;
+        if (_dragPaths.Count == 0) _dragFrom = null;
+    }
+
+    private async void OnWindowPointerMoved(object? sender, PointerEventArgs e)
+    {
+        _lastPointer = e.GetPosition(this);
+        if (_dragFrom is not { } from || _dragging || _dragPaths.Count == 0) return;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { _dragFrom = null; return; }
+        var now = e.GetPosition(this);
+        if (Math.Abs(now.X - from.X) < 6 && Math.Abs(now.Y - from.Y) < 6) return;
+
+        var paths = _dragPaths.ToList();
+        _dragging = true;
+        _dragFrom = null;
+        try
+        {
+            var data = new DataObject();
+            data.Set(DragFormat, string.Join("\n", paths));
+            var effect = await DragDrop.DoDragDrop(e, data, DragDropEffects.Move);
+            Program.Log.Info($"drag of {paths.Count} item(s) ended with {effect}");
+        }
+        catch (Exception ex)
+        {
+            Program.Log.Warn("drag failed: " + ex.Message);
+        }
+        finally
+        {
+            _dragging = false;
+            _dragPaths.Clear();
+        }
+    }
+
+    /// <summary>What to do when rows are dropped on a folder: the same move as F6.</summary>
+    private void DropInto(string folder, List<string> paths)
+    {
+        if (paths.Count == 0) return;
+        TransferTo(paths, folder, copy: false);
+        _side?.Reload();
+        if (_view == "folder") ShowFolder();
+    }
+
     // ---------- two panes ----------
 
     /// <summary>
@@ -2357,6 +2422,7 @@ public sealed class MainWindow : Window
                 OpenFile = OpenPath,
                 Changed = () => { if (_view == "folder") ShowFolder(); },
                 Activated = () => { _sideActive = true; },
+                DropInto = DropInto,
             };
             Program.Log.Info("second pane opened on " + _side.Folder);
         }
