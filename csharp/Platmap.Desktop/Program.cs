@@ -1,0 +1,36 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Platmap.Core;
+using System.Diagnostics;
+
+namespace Platmap.Desktop;
+
+internal static class Program
+{
+    public static string? RootArg;
+    public static string ViewArg = "map";
+
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        RootArg = args.FirstOrDefault(a => !a.StartsWith("--"));
+        ViewArg = args.FirstOrDefault(a => a.StartsWith("--view="))?.Substring(7) ?? "map";
+        AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace().StartWithClassicDesktopLifetime(args);
+    }
+}
+
+public sealed class App : Application
+{
+    public override void Initialize() => Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.MainWindow = new MainWindow();
+        base.OnFrameworkInitializationCompleted();
+    }
+}

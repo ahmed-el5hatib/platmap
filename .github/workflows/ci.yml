@@ -28,6 +28,8 @@ jobs:
         run: dotnet build csharp/CrashHarness/CrashHarness.csproj -c Release
       - name: Desktop build compiles
         run: dotnet build csharp/Platmap.App/Platmap.App.csproj -c Release
+      - name: Avalonia build compiles
+        run: dotnet build csharp/Platmap.Desktop/Platmap.Desktop.csproj -c Release
 
   prototype:
     name: prototype syntax
