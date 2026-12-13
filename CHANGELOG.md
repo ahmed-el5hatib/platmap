@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **F2 renames in the second pane.** The pane's keys act on its own cursor row, so a rename
+  there is the same `Edits.Rename` through the same journal as a rename in the list, and a
+  refusal is the same sentence. Proven in the running app on Linux: with the second pane on
+  /tmp/demo9, F2 on `park`, the name typed and Enter, the row came back as `park3` and the
+  log reads `Renamed park to park3.`
+
 ### Fixed
 
 - **Two panes took the window down on the second redraw.** The pane that stays mounted

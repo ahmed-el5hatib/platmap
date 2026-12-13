@@ -69,6 +69,9 @@ public sealed class SidePane
 
     public long KnownBytes => Rows.Where(r => r.BytesKnown).Sum(r => r.Bytes);
 
+    /// <summary>The row the cursor is on, which is what F2 renames.</summary>
+    public Node? CursorRow => Cursor >= 0 && Cursor < Rows.Count ? Rows[Cursor] : null;
+
     public List<string> PickedPaths() => Rows.Where(r => Picked.Contains(r.Path)).Select(r => r.Path).ToList();
 
     /// <summary>Reads the folder again from the disk and keeps whatever is still there picked.</summary>
