@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[semantic versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+Nothing installable yet. The core is a library with tests, and the interface
+still runs as a local prototype. No release tag until there is something you
+can download and run.
+
+### Added
+
+- **Storage map.** A read-only walk of a folder tree, drawn as a treemap where a
+  tile's area is exactly the number of bytes it stands for. Drill in, go back,
+  and the map answers the question the tree cannot: where the space went.
+- **Folder view.** The same data as a sortable list: name, size, share of the
+  folder, item count, modified time. Double click to descend.
+- **Duplicate finder.** Size groups first, then a 64 KB head hash, then a full
+  hash. A group is only called exact when every member was hashed in full;
+  anything matched on a prefix is labelled that way and can never be cleaned.
+- **Suggestion engine.** Read-only proposals with their evidence, their risk and
+  a sentence about what goes wrong if the call was wrong. Protected paths are
+  filtered in code, so a folder you name is never proposed.
+- **Journal and bin.** An intent is written and flushed to disk before a file
+  moves; a second line records what happened. A run killed in between is read
+  back on the next start and either completed or reported as never having
+  happened. The bin lives inside the scanned root, so a move is a rename.
+- **Cleanup gate.** Re-reads every file (size, modified time, fresh hash) at the
+  moment of the move, refuses anything that changed, refuses links and junctions,
+  and never proposes the whole duplicate group.
+- **Measurement tool.** A small console app that walks a drive and reports files,
+  seconds and the slowest folders, for deciding whether the fast path is needed.
+- 65 unit tests, plus a harness that kills the process mid-move on purpose and
+  checks that nothing was lost.
+
+### Known gaps
+
+- No Windows build yet: the core runs and is tested on Linux, and the WinUI 3
+  shell that will wrap it needs Windows to build.
+- The MFT reader for NTFS is designed but not written.
+- Nothing in the product calls the destructive path yet, and no screen can
+  delete anything.
