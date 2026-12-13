@@ -244,6 +244,24 @@ public sealed class MainWindow : Window
         var sw = Stopwatch.StartNew();
         Task.Run(() =>
         {
+            // A saved index comes first: the search works before the scan finishes.
+            var loaded = IndexStore.TryLoad(_root);
+            if (loaded is not null)
+            {
+                var loadMs = sw.Elapsed.TotalMilliseconds;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (_index is null)
+                    {
+                        _index = loaded;
+                        Program.Log.Info($"index loaded from disk: {loaded.Count} files built {loaded.BuiltAt:u} in {loadMs:0} ms");
+                        if (_view == "search") ShowSearch();
+                    }
+                });
+            }
+        });
+        Task.Run(() =>
+        {
             var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.Combine(_root, ".platmap-bin") };
             foreach (var excluded in Program.Settings.Excluded) skip.Add(excluded);
             ScanResult scan;
@@ -271,6 +289,11 @@ public sealed class MainWindow : Window
                 {
                     var built = FileIndex.Build(scanned);
                     Program.Log.Info($"index built: {built.Count} files in {built.BuildSeconds:0.00} s");
+                    var saveSw = Stopwatch.StartNew();
+                    long savedBytes = 0;
+                    try { savedBytes = IndexStore.Save(built); }
+                    catch (Exception ex) { Program.Log.Error("could not save the index for " + scanned.Root.Path, ex); }
+                    if (savedBytes > 0) Program.Log.Info($"index saved: {savedBytes} bytes in {saveSw.Elapsed.TotalMilliseconds:0} ms -> {IndexStore.PathFor(scanned.Root.Path)}");
                     Dispatcher.UIThread.Post(() =>
                     {
                         _index = built;
@@ -406,7 +429,8 @@ public sealed class MainWindow : Window
                 _hits = hits;
                 _selected = hits.Count > 0 ? 0 : -1;
                 var shown = hits.Count >= Program.Settings.SearchResults ? "first " + Program.Settings.SearchResults + " matches" : hits.Count + (hits.Count == 1 ? " match" : " matches");
-                _meta.Text = $"{shown} in {ms:0.0} ms · {index.Count:N0} files indexed · every word has to appear";
+                var fresh = index.BuiltAt == default ? "" : " · index from " + index.BuiltAt.ToLocalTime().ToString("HH:mm:ss");
+                _meta.Text = $"{shown} in {ms:0.0} ms · {index.Count:N0} files indexed{fresh}";
                 RenderHits();
             });
         });
