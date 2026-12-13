@@ -16,6 +16,14 @@ and an empty folder is listed and can be entered. See
 
 ### Added
 
+- **Folders first, and the keys a list is expected to answer.** F keeps folders above
+  files whatever the column is sorted by, says which way it is in the line above the rows,
+  and is remembered between runs (`settings.json`, `foldersFirst`). F5 reads the folder
+  again and says how many rows came back, so a file that changed on disk shows its new
+  size without leaving the folder. Home and End jump to the first and last row, PageUp and
+  PageDown move fifteen rows at a time, and all of them move the pick with the cursor. One
+  new test: the folders-first setting survives a save and a load.
+
 - **The folder list is the whole folder.** The list used to come from the scan, and the
   scan keeps only a folder's largest twelve files and at most four hundred children so a
   big drive fits in memory: `/usr/lib` showed 68 rows for 83 entries, and files you could
