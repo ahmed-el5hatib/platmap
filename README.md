@@ -32,7 +32,7 @@ move is journalled before it happens, and Restore puts a file back where it came
 | Treemap layout | working, area equals bytes, checked numerically |
 | Folder view | working, sortable, drill-in |
 | Duplicate finder | working, 1,327 groups and 674.5 MB found on /usr |
-| Settings and log | working: `settings.json` (start folder, protected folders, exclusions, result count, log level) and a rotating `platmap.log` the user can send |
+| Settings and log | working, with a screen in the window:  `settings.json` (start folder, protected folders, exclusions, result count, log level) and a rotating `platmap.log` the user can send |
 | Search | working in the window, 132,828 files indexed in 1.41 s, a query answered in 2.5-7.7 ms for selective words (about 60 ms for words that match most of the drive) |
 | Suggestion engine | working, read-only, rolls up to a few lines |
 | Journal and bin | built and tested |

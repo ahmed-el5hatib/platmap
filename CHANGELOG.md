@@ -16,16 +16,24 @@ All notable changes to this project are recorded here. The format follows
   half-written file. A settings file that cannot be read is renamed aside (never
   deleted), the app starts on the defaults, and it says so. Values outside the usable
   range are brought back rather than obeyed.
+- **A settings screen, and protected folders that actually hold.** The window shows
+  the settings file it is using, edits the start folder, the result count and the log
+  level, and adds or removes protected and excluded folders, with a Save that reports
+  when it saved. Protected folders are now honoured by the cleanup plan itself: a file
+  inside one is never proposed for moving, and the plan says why it was kept.
 - **A log file a person can send.** One line per event, with the time and the level:
   start, the scan with its file count and seconds, the index build, search failures.
   It rotates at 2 MB and keeps two older files, so it cannot fill a drive, and a log
   that cannot be written never takes the app down with it.
 - `Platmap.Cli settings show|set|protect|unprotect|exclude|results|loglevel` and
   `Platmap.Cli log [path|test]`.
-- Nine new tests (88 in total): defaults, round trip, a broken file set aside, values
+- Six new tests on protected folders (94 in total): defaults, round trip, a broken file set aside, values
   clamped, duplicates dropped, log lines and levels, rotation, and an unwritable log.
 
 Measured on /usr: scan logged at 1.20 s for 132,828 files, index built in 0.14 s.
+Saving from the screen wrote the file and logged it (`settings saved: 1 protected,
+0 excluded, 120 results, log level info`); screenshot in
+`docs/screenshots/settings-light.png`.
 
 ## [0.1.2] - 2026-12-13
 
