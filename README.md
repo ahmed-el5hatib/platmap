@@ -45,7 +45,7 @@ move is journalled before it happens, and Restore puts a file back where it came
 | Accessible names | working: every tile, folder row and search result carries a name a screen reader can read; checked by printing them, not by a screen reader |
 | Suggestion engine | working, read-only, rolls up to a few lines |
 | Journal and bin | built and tested |
-| Cleanup screen | working: plan, confirm, move to the bin, restore, and a refusal that says why in words |
+| Cleanup screen | working: plan, confirm, move to the bin, restore, a refusal that says why in words, and Empty the bin - the one thing here that deletes for good - which shows how many items and how much space and asks for a second press |
 | Dark theme | not in the app yet; the dark screenshots below are the prototype |
 | Explorer integration, clipboard watching | not built, not planned for this version |
 
@@ -96,6 +96,12 @@ there and how big it is. A name that is already taken stops it; nothing is overw
 
 *F2 on a row: the name is offered back with the extension left out of the selection, so
 typing replaces the stem and keeps the `.tsx`. Enter saves, Esc changes nothing.*
+
+![Emptying the bin](docs/screenshots/empty-bin-light.png)
+
+*The bin says what is in it and how big it is. Emptying it is the only thing in the app
+that deletes for good, so it names the count and the size and waits for a second press;
+Restore sits beside it for each file.*
 
 ![Duplicates](docs/screenshots/duplicates-light.png)
 
