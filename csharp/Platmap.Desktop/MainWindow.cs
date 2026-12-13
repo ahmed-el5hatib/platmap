@@ -428,8 +428,10 @@ public sealed class MainWindow : Window
         levelBox.Children.Add(Label("Log level", "Lines quieter than this are not written to the log"));
         levelBox.Children.Add(level);
 
-        var protectedList = PathList(settings.Protected, "Folders never proposed for cleanup");
-        var excludedList = PathList(settings.Excluded, "Folders left out of scans");
+        var protectedList = PathList(settings.Protected, "Folders never proposed for cleanup",
+            "A file inside one of these is never moved to the bin, whatever a rule thinks");
+        var excludedList = PathList(settings.Excluded, "Folders left out of scans",
+            "Not scanned at all: nothing inside appears in the map, the folder view or a search");
         fields.Children.Add(startFolder.Box);
         fields.Children.Add(results.Box);
         fields.Children.Add(levelBox);
@@ -509,12 +511,12 @@ public sealed class MainWindow : Window
         },
     };
 
-    private (Control Box, Func<IEnumerable<string>> Paths) PathList(List<string> items, string title)
+    private (Control Box, Func<IEnumerable<string>> Paths) PathList(List<string> items, string title, string hint)
     {
         var rows = new StackPanel { Spacing = 4 };
         var paths = new List<string>(items);
         var box = new StackPanel { Spacing = 6 };
-        box.Children.Add(Label(title, "A folder here is never moved, and anything under it counts as inside"));
+        box.Children.Add(Label(title, hint));
 
         void Redraw()
         {
@@ -523,13 +525,21 @@ public sealed class MainWindow : Window
                 rows.Children.Add(new TextBlock { Text = "Nothing yet.", FontSize = 12, Foreground = Dim2 });
             foreach (var path in paths.ToList())
             {
-                var remove = new Button { Content = "Remove", FontSize = 11, Padding = new Thickness(8, 2), CornerRadius = new CornerRadius(5) };
-                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-                row.Children.Add(new TextBlock { Text = path, FontSize = 12.5, Foreground = TextBrush, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+                // The button belongs to the path it removes: both sit on one line, and a
+                // long path truncates rather than pushing the button away from it.
+                var remove = new Button { Content = "Remove", FontSize = 11, Padding = new Thickness(8, 2), CornerRadius = new CornerRadius(5), VerticalAlignment = VerticalAlignment.Center };
+                var text = new TextBlock
+                {
+                    Text = path,
+                    FontSize = 12.5,
+                    Foreground = TextBrush,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxWidth = 460,
+                };
+                ToolTip.SetTip(text, path);
                 remove.Click += (_, _) => { paths.Remove(path); Redraw(); };
-                Grid.SetColumn(remove, 1);
-                row.Children.Add(remove);
-                rows.Children.Add(row);
+                rows.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { text, remove } });
             }
         }
 
