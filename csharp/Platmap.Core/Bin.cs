@@ -141,7 +141,7 @@ public sealed class Bin
             catch (Exception ex) when (ex is InvalidOperationException or FileNotFoundException
                                         or IOException or UnauthorizedAccessException or NotSupportedException)
             {
-                outcomes.Add(new MoveOutcome(item.Path, false, ex.Message, null));
+                outcomes.Add(new MoveOutcome(item.Path, false, Failures.Describe(ex, item.Path).Sentence, null));
             }
         }
         return outcomes;

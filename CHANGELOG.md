@@ -81,6 +81,26 @@ Saving from the screen wrote the file and logged it (`settings saved: 1 protecte
 0 excluded, 120 results, log level info`); screenshot in
 `docs/screenshots/settings-light.png`.
 
+## [Unreleased]
+
+### Fixed
+
+- **A folder that refuses changes now says so in words.** Moving a file into the bin
+  from a read-only folder failed with a raw exception string; it now reads "This folder
+  does not allow changes (path). Nothing was moved. Try a folder you own, or run as
+  administrator." Whatever could not be moved stays on the cleanup card instead of the
+  list emptying and looking as though the duplicate had gone. Proven in the running app
+  against a real read-only folder.
+- **A full drive, a file held open, and a missing file each get their own sentence**
+  instead of an exception message, and the same sentence goes to the log. The disk-full
+  branch is unit-tested by injecting the failure; it has not been seen on a real full
+  drive.
+- **The map no longer changes colour between launches.** Colours came from
+  `string.GetHashCode`, which .NET salts per process, so the same folder was a different
+  colour every time the app opened. Now a stable FNV-1a hash: two launches give
+  byte-identical pixels at the same points on the map.
+- "Move 1 files to the bin" reads "Move 1 file to the bin".
+
 ## [0.1.2] - 2026-12-13
 
 Search in the window, and the word index under it. See

@@ -72,6 +72,24 @@ public sealed class MainWindow : Window
     private static IBrush Solid(string hex) => new SolidColorBrush(Color.Parse(hex));
 
     /// <summary>
+    /// FNV-1a, not string.GetHashCode: the built-in hash is salted per process, so the
+    /// same folder used to change colour every launch and the map looked like a guess.
+    /// </summary>
+    private static int StableHash(string text)
+    {
+        unchecked
+        {
+            uint hash = 2166136261;
+            foreach (var c in text)
+            {
+                hash ^= c;
+                hash *= 16777619;
+            }
+            return (int)(hash & 0x7FFFFFFF);
+        }
+    }
+
+    /// <summary>
     /// Keyboard path for the two views that draw their own content: arrows move a
     /// selection, Enter goes in, Backspace comes back out. The search field handles its
     /// own keys and marks them handled, so they never reach here twice.
@@ -939,7 +957,7 @@ public sealed class MainWindow : Window
         foreach (var tile in tiles)
         {
             var node = kids[tile.Index];
-            var color = Palette[Math.Abs(node.Name.GetHashCode()) % Palette.Length];
+            var color = Palette[StableHash(node.Name) % Palette.Length];
             bool selected = tile.Index == _mapSelected;
             var box = new Border
             {
@@ -1170,7 +1188,7 @@ public sealed class MainWindow : Window
 
         var move = new Button
         {
-            Content = plan is null || plan.Items.Count == 0 ? "Nothing to move" : $"Move {plan.Items.Count} files to the bin",
+            Content = plan is null || plan.Items.Count == 0 ? "Nothing to move" : $"Move {plan.Items.Count} file{(plan.Items.Count == 1 ? "" : "s")} to the bin",
             IsEnabled = plan is not null && plan.Items.Count > 0,
             Background = Accent,
             Foreground = Brushes.White,
@@ -1184,11 +1202,20 @@ public sealed class MainWindow : Window
             move.IsEnabled = false;
             move.Content = "Moving…";
             var bin = new Bin(root);
-            var outcomes = await Task.Run(() => bin.Execute(_plan));
-            _plan = null;
+            var plan = _plan;
+            var outcomes = await Task.Run(() => bin.Execute(plan));
+            // Whatever could not be moved stays on the screen: a refusal that empties the
+            // list would look like the duplicate had gone.
+            var moved = outcomes.Where(o => o.Moved).Select(o => o.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var remaining = plan.Items.Where(i => !moved.Contains(i.Path)).ToList();
+            _plan = remaining.Count > 0 ? new CleanupPlan { Items = remaining, Skipped = plan.Skipped } : null;
             _dupes = null;
             RenderCleanup(root);
-            _status.Text = $"{outcomes.Count(o => o.Moved)} moved to the bin, {outcomes.Count(o => !o.Moved)} refused. Nothing was deleted.";
+            var failed = outcomes.Where(o => !o.Moved).ToList();
+            _status.Text = failed.Count == 0
+                ? $"{outcomes.Count(o => o.Moved)} moved to the bin. Nothing was deleted."
+                : $"{outcomes.Count(o => o.Moved)} moved, {failed.Count} left alone. {failed[0].Reason}";
+            foreach (var f in failed) Program.Log.Warn("refused to move " + f.Path + ": " + f.Reason);
         };
         Grid.SetColumn(move, 1);
         headGrid.Children.Add(move);
@@ -1252,9 +1279,14 @@ public sealed class MainWindow : Window
                 var result = await Task.Run(() =>
                 {
                     try { return new Bin(root).Restore(id).OriginalPath; }
-                    catch (Exception ex) { return "refused: " + ex.Message; }
+                    catch (Exception ex) { return "!" + Failures.Describe(ex).Sentence; }
                 });
-                _status.Text = result.StartsWith("refused") ? result : "Restored to " + result;
+                if (result.StartsWith("!"))
+                {
+                    _status.Text = result[1..];
+                    Program.Log.Warn("restore refused: " + _status.Text);
+                }
+                else _status.Text = "Restored to " + result;
                 RenderCleanup(root);
             };
             Grid.SetColumn(restore, 2);
