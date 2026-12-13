@@ -4,6 +4,8 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.Automation;
+using Avalonia.VisualTree;
 using System.Diagnostics;
 using Platmap.Core;
 
@@ -233,6 +235,22 @@ public sealed class MainWindow : Window
 
     // ---------- scanning ----------
 
+    /// <summary>Prints the accessible name of every control that has one, for checking without a screen reader.</summary>
+    private void DumpAccessibleNames(string view)
+    {
+        var lines = new List<string>();
+        foreach (var control in this.GetVisualDescendants().OfType<Control>())
+        {
+            var name = AutomationProperties.GetName(control);
+            if (string.IsNullOrWhiteSpace(name)) continue;
+            var help = AutomationProperties.GetHelpText(control);
+            lines.Add(control.GetType().Name + " | " + name + (string.IsNullOrWhiteSpace(help) ? "" : " | " + help));
+        }
+        Console.WriteLine("A11Y " + view + " " + lines.Count);
+        foreach (var line in lines.Take(40)) Console.WriteLine(line);
+        Environment.Exit(0);
+    }
+
     private void StartScan()
     {
         if (!Directory.Exists(_root))
@@ -299,6 +317,7 @@ public sealed class MainWindow : Window
                         _index = built;
                         if (_searchBox is not null) _searchBox.IsEnabled = true;
                         if (Program.ViewArg == "search") ShowSearch();
+                        if (Program.DumpA11y) Dispatcher.UIThread.Post(() => DumpAccessibleNames("search"), DispatcherPriority.Background);
                     });
                 });
                 switch (Program.ViewArg)
@@ -309,6 +328,7 @@ public sealed class MainWindow : Window
                     case "settings": ShowSettings(); break;
                     default: ShowMap(); break;
                 }
+                if (Program.DumpA11y) Dispatcher.UIThread.Post(() => DumpAccessibleNames(Program.ViewArg), DispatcherPriority.Background);
             });
         });
     }
@@ -331,6 +351,7 @@ public sealed class MainWindow : Window
             IsEnabled = _index is not null,
             Text = Program.SearchArg ?? "",
         };
+        AutomationProperties.SetName(_searchBox, "Search every file on this drive");
         _searchBox.TextChanged += (_, _) => { _searchTimer.Stop(); _searchTimer.Start(); };
         _searchBox.KeyDown += OnSearchKey;
         _searchTimer.Tick += (_, _) => { _searchTimer.Stop(); RunSearch(_searchBox?.Text ?? ""); };
@@ -492,6 +513,7 @@ public sealed class MainWindow : Window
             new TextBlock { Text = folder, FontSize = 12, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
             new TextBlock { Text = hit.Why, FontSize = 11.5, Foreground = Dim2, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis },
         };
+        AutomationProperties.SetName(g, $"{name}, {Units.Human(hit.Bytes)}, in {folder}. Matched because {hit.Why}.");
         cells[1].Margin = new Thickness(0, 0, 14, 0);
         cells[2].Margin = new Thickness(6, 0, 6, 0);
         for (int i = 0; i < cells.Length; i++) { Grid.SetColumn(cells[i], i); g.Children.Add(cells[i]); }
@@ -707,6 +729,7 @@ public sealed class MainWindow : Window
         _meta.Text = $"{_node.Path} · {Units.Human(_node.Bytes)} · {_node.Children.Count} items";
 
         var canvas = new Canvas { Background = MapBg, ClipToBounds = true };
+        AutomationProperties.SetName(canvas, $"Storage map of {_node.Path}, {Units.Human(_node.Bytes)} in {_node.Children.Count} items");
         var host = new Border { BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = canvas };
         host.SizeChanged += (_, _) => DrawMap(canvas);
         host.AttachedToVisualTree += (_, _) => DrawMap(canvas);
@@ -912,6 +935,9 @@ public sealed class MainWindow : Window
                     }
                     : null,
             };
+            // A screen reader gets the same sentence a sighted person reads off the tile.
+            AutomationProperties.SetName(box, $"{node.Name}, {Units.Human(node.Bytes)}, {(total > 0 ? node.Bytes / total * 100 : 0):0} percent of {_node?.Name ?? "this folder"}");
+            AutomationProperties.SetHelpText(box, node.Children.Count > 0 ? "Folder. Press Enter to open it." : "File.");
             Canvas.SetLeft(box, tile.Rect.X);
             Canvas.SetTop(box, tile.Rect.Y);
             box.PointerPressed += (_, e) =>
@@ -953,7 +979,8 @@ public sealed class MainWindow : Window
             var share = c.Bytes / total * 100;
             var items = c.IsFile ? "—" : c.ItemCount.ToString("N0");
             var when = c.Modified?.LocalDateTime.ToString("yyyy-MM-dd HH:mm") ?? "—";
-            var row = Row(new[] { name, size, share.ToString("0.0") + "%", items, when }, selected: selected);
+            var row = Row(new[] { name, size, share.ToString("0.0") + "%", items, when }, selected: selected,
+                spoken: $"{name}, {size}, {share:0.0} percent of the folder, {items} {(c.IsFile ? "" : (c.ItemCount == 1 ? "item" : "items"))}, modified {when}");
             row.PointerPressed += (_, e) =>
             {
                 if (e.ClickCount >= 2 && c.Children.Count > 0) { _up.Push(_node!); _node = c; _folderSelected = -1; ShowFolder(); }
@@ -964,7 +991,7 @@ public sealed class MainWindow : Window
         Scroll(rows);
     }
 
-    private Control Row(string[] cells, bool header = false, bool selected = false)
+    private Control Row(string[] cells, bool header = false, bool selected = false, string? spoken = null)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,110,90,80,150"), Margin = new Thickness(12, 0) };
         for (int i = 0; i < cells.Length; i++)
@@ -986,7 +1013,7 @@ public sealed class MainWindow : Window
             Grid.SetColumn(tb, i);
             g.Children.Add(tb);
         }
-        return new Border
+        var border = new Border
         {
             Height = header ? 32 : 31,
             Background = header ? Solid("#f7f9fb") : selected ? Solid("#e8f0fc") : Panel,
@@ -994,6 +1021,8 @@ public sealed class MainWindow : Window
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = g,
         };
+        if (spoken is not null) AutomationProperties.SetName(border, spoken);
+        return border;
     }
 
     private void Scroll(Control content)

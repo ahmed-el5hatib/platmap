@@ -16,6 +16,13 @@ All notable changes to this project are recorded here. The format follows
   half-written file. A settings file that cannot be read is renamed aside (never
   deleted), the app starts on the defaults, and it says so. Values outside the usable
   range are brought back rather than obeyed.
+- **Names a screen reader can read.** The map canvas, every tile, every folder row and
+  every search result carry an accessible name built from the same words the screen
+  shows: "photos, 2.6 MB, 57 percent of /tmp/x" with "Folder. Press Enter to open it.",
+  and "warm-search.png, 201.9 KB, in /photos. Matched because the folder path contains
+  it." The search field is named "Search every file on this drive". A `--a11y-dump` flag
+  prints every accessible name in the window so the names can be checked without a
+  screen reader; the output above came from it.
 - **The index is kept between runs.** It is saved to the app's own folder (one file per
   folder indexed, 17.4 MB for 132,828 files) and loaded on the next start, so search
   works before the scan has finished. Measured on /usr, one core: cold start scans and
