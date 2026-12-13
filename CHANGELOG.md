@@ -81,7 +81,10 @@ Saving from the screen wrote the file and logged it (`settings saved: 1 protecte
 0 excluded, 120 results, log level info`); screenshot in
 `docs/screenshots/settings-light.png`.
 
-## [Unreleased]
+## [0.1.3] - 2026-12-13
+
+Launch from disk, keyboard, settings, log, error states, and the fixes below. See
+[docs/RELEASE-0.1.3.md](docs/RELEASE-0.1.3.md).
 
 ### Fixed
 
