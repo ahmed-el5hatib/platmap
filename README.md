@@ -30,13 +30,13 @@ move is journalled before it happens, and Restore puts a file back where it came
 | --- | --- |
 | Read-only scanner | working, 132,828 files in 0.4 s on a Linux tree, ~325,000 files/s |
 | Treemap layout | working, area equals bytes, checked numerically |
-| Folder view | working, drill-in, every column carrying its own gap, Enter or a double click opens a file with its own program, Delete moves it to the bin after a confirming second press, F2 renames, click a column heading to sort by name, size, item count or modified time, and `/` narrows the rows to the names that contain what you type |
+| Folder view | working, drill-in, every column carrying its own gap, Enter or a double click opens a file with its own program, Delete moves it to the bin after a confirming second press, F2 renames, click a column heading to sort by name, size, item count or modified time, `/` narrows the rows to the names that contain what you type, and Ctrl or Shift with a click picks several rows to move to the bin in one batch |
 | Go to a path | working: Ctrl+L opens a one-line box with the current folder in it, Enter jumps there; a path outside the folder being read becomes the new folder, a path to a file opens its folder with that file selected, and a path that does not exist says so and changes nothing |
 | Rename and new folder | working: F2 renames the selected row or search result and leaves the extension out of the selection, Ctrl+Shift+N makes a folder in the folder you are in, both are written to the journal before anything is touched, and a refused name says which rule it broke (empty, a separator, a name Windows keeps for a device) |
 | Duplicate finder | working, 1,327 groups and 674.5 MB found on /usr |
 | Search | working in the window: 132,828 files indexed, a selective word answered in 3-8 ms (about 60 ms for a word that matches most of the drive), each row saying why it matched; Enter opens the file, Shift+Enter shows it in its folder |
 | Saved index and map | working: the walk and the index are written to disk and loaded on the next start, so the map is drawn and search answers before the disk has been read again |
-| Keyboard | working across search, the map and the folder view: arrows move a selection, Enter goes in, Backspace comes out, Ctrl+F jumps to search, F2 renames, Ctrl+Shift+N makes a folder, Ctrl+L jumps to a typed path, Alt+Left and Alt+Right walk back and forward through the folders you opened, S changes the sort column and Shift+S turns it around, `/` filters the folder by name and Esc clears it |
+| Keyboard | working across search, the map and the folder view: arrows move a selection, Shift with the arrows extends it, Ctrl+A picks every row, Esc drops back to one, Enter goes in, Backspace comes out, Ctrl+F jumps to search, F2 renames, Ctrl+Shift+N makes a folder, Ctrl+L jumps to a typed path, Alt+Left and Alt+Right walk back and forward through the folders you opened, S changes the sort column and Shift+S turns it around, `/` filters the folder by name and Esc clears it |
 | Settings screen | working: start folder, folders never proposed for cleanup, folders left out of scans, result count, log level, saved to `settings.json` |
 | Log you can send | working: `platmap.log` next to the settings, rotating at 2 MB, one line per event |
 | First run and error states | working: a first-run note, a card naming any folder that could not be read, a clear state for a folder that does not exist or refuses changes, and a cleanup view that says so instead of failing when the bin cannot be created |
@@ -74,6 +74,11 @@ protected and excluded folders, and a Save that says when it saved.*
 
 */usr/lib sorted by name and filtered to `python`: the heading says which column is in use
 and which way it runs, and the line above it says how many names matched.*
+
+![Picking several rows](docs/screenshots/multi-select-light.png)
+
+*/usr/lib with three folders picked: Ctrl or Shift with a click picks several, the line above
+says how many and how big, and Delete moves the whole batch to the bin in one press pair.*
 
 ![Renaming from the folder view](docs/screenshots/rename-light.png)
 

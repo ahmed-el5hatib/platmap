@@ -21,3 +21,6 @@ platmap-measure*.json
 .DS_Store
 .idea/
 *.swp
+
+# Avalonia build tasks cache
+.avalonia-build-tasks/

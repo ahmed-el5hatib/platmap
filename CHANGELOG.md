@@ -8,6 +8,19 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **Pick several rows and move them together.** Ctrl with a click adds a row to the
+  selection or takes it out, Shift with a click takes everything from the row you were on
+  to the one you clicked, Shift with Up and Down extends it a row at a time, Ctrl+A picks
+  every row on screen, and Esc drops back to one. The line above the rows says "3 picked,
+  969.4 KB" so the batch is never a guess, and Delete then moves all of them: the first
+  press says how many items and how much space, the second moves them through the same
+  bin and the same journal as a single delete, and Restore brings each one back. One file
+  that refuses to move does not stop the others; the status line says which moved and
+  which stayed and why. The picking lives in the window as paths rather than row numbers,
+  so a re-sort or a filter keeps the same files picked, and the batch itself is Core
+  (`BulkActions.MoveToBin`) with 7 tests: the counts, the bytes, the journal, a missing
+  file among the batch, an empty batch, and a folder moved with its contents.
+
 - **Sort and filter the folder view.** Click a column heading to order the rows by name,
   size, item count or modified time; clicking the heading already in use turns it around,
   and the heading shows a ▲ or ▼ so the order on screen is never a guess. S cycles the

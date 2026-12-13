@@ -59,6 +59,11 @@ public sealed class MainWindow : Window
     private string _filter = "";
     private string _folderShown = "";
     private bool _filterSyncing;
+
+    // What is picked in the folder view: paths, not row numbers, so a re-sort or a filter
+    // keeps the same files picked. The cursor (_folderSelected) is always one of them.
+    private readonly List<string> _folderPicked = new();
+    private string? _armedDeleteSet;
     private readonly TextBlock _filterCount = new() { FontSize = 11.5, Foreground = Dim2, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox _filterBox = new()
     {
@@ -270,24 +275,50 @@ public sealed class MainWindow : Window
         switch (e.Key)
         {
             case Key.Up:
-                if (_folderOrder.Count > 0) { _folderSelected = Math.Max(0, _folderSelected <= 0 ? 0 : _folderSelected - 1); ShowFolder(); }
+                if (_folderOrder.Count > 0)
+                {
+                    _folderSelected = Math.Max(0, _folderSelected <= 0 ? 0 : _folderSelected - 1);
+                    if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) PickExtendTo(_folderSelected); else PickOnly(_folderSelected);
+                    ShowFolder();
+                }
                 e.Handled = true;
                 break;
             case Key.Down:
-                if (_folderOrder.Count > 0) { _folderSelected = Math.Min(_folderOrder.Count - 1, _folderSelected + 1); ShowFolder(); }
+                if (_folderOrder.Count > 0)
+                {
+                    _folderSelected = Math.Min(_folderOrder.Count - 1, _folderSelected + 1);
+                    if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) PickExtendTo(_folderSelected); else PickOnly(_folderSelected);
+                    ShowFolder();
+                }
                 e.Handled = true;
+                break;
+            case Key.A:
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+                {
+                    PickAll();
+                    e.Handled = true;
+                }
+                break;
+            case Key.Escape:
+                if (_folderPicked.Count > 1)
+                {
+                    // Back to the row the cursor is on, the way Esc drops a selection.
+                    if (_folderSelected >= 0 && _folderSelected < _folderOrder.Count) PickOnly(_folderSelected);
+                    ShowFolder();
+                    e.Handled = true;
+                }
                 break;
             case Key.Enter:
                 if (_folderSelected >= 0 && _folderSelected < _folderOrder.Count)
                 {
                     var chosen = _folderOrder[_folderSelected];
-                    if (chosen.Children.Count > 0) { _up.Push(_node!); _node = chosen; _folderSelected = -1; Remember(chosen.Path); ShowFolder(); }
+                    if (chosen.Children.Count > 0) { _up.Push(_node!); _node = chosen; _folderSelected = -1; _folderPicked.Clear(); Remember(chosen.Path); ShowFolder(); }
                     else { var problem = OpenPath(chosen.Path); _status.Text = problem.Length == 0 ? "Opened " + chosen.Name : problem; }
                 }
                 e.Handled = true;
                 break;
             case Key.Back:
-                if (_up.Count > 0) { _node = _up.Pop(); _folderSelected = -1; Remember(_node.Path); ShowFolder(); }
+                if (_up.Count > 0) { _node = _up.Pop(); _folderSelected = -1; _folderPicked.Clear(); Remember(_node.Path); ShowFolder(); }
                 e.Handled = true;
                 break;
             case Key.F2:
@@ -302,8 +333,7 @@ public sealed class MainWindow : Window
                 }
                 break;
             case Key.Delete:
-                if (_folderSelected >= 0 && _folderSelected < _folderOrder.Count)
-                    DeleteToBin(_folderOrder[_folderSelected].Path);
+                DeletePicked();
                 e.Handled = true;
                 break;
             case Key.S:
@@ -896,6 +926,11 @@ public sealed class MainWindow : Window
 
     private void RenameSelected()
     {
+        if (_view == "folder" && _folderPicked.Count > 1)
+        {
+            Say($"F2 renames one row at a time. {_folderPicked.Count} are picked; click one, or press Esc to drop the rest.");
+            return;
+        }
         var path = SelectedPath();
         if (path is null)
         {
@@ -1562,12 +1597,10 @@ public sealed class MainWindow : Window
         var ordered = Sorting.Order(matching, _sortKey, _sortAsc);
         _folderOrder.Clear();
         _folderOrder.AddRange(ordered.Take(300));
-        _meta.Text = $"{_node.Path} · {Units.Human(_node.Bytes)} · {_node.ItemCount} items · {SortLine()}{FilterLine(matching.Count)}";
-        _filterCount.Text = _filter.Trim().Length == 0 ? "" : $"{matching.Count:N0} of {_node.Children.Count:N0}";
 
-        var rows = new StackPanel { Spacing = 0 };
-        rows.Children.Add(FolderHeader());
-        double total = Math.Max(1, _node.Bytes);
+        // A picked file that is no longer on screen (filtered out, moved, sorted away)
+        // cannot stay picked, and the cursor row is always one of the picked.
+        _folderPicked.RemoveAll(p => !_folderOrder.Any(c => string.Equals(c.Path, p, StringComparison.Ordinal)));
         if (_selectAfterRefresh is { } want)
         {
             var at = _folderOrder.FindIndex(c => string.Equals(c.Path, want, StringComparison.Ordinal));
@@ -1575,6 +1608,15 @@ public sealed class MainWindow : Window
             _selectAfterRefresh = null;
         }
         if (_folderSelected >= _folderOrder.Count) _folderSelected = _folderOrder.Count - 1;
+        if (_folderPicked.Count == 0 && _folderSelected >= 0 && _folderSelected < _folderOrder.Count)
+            _folderPicked.Add(_folderOrder[_folderSelected].Path);
+
+        _meta.Text = $"{_node.Path} · {Units.Human(_node.Bytes)} · {_node.ItemCount} items · {SortLine()}{FilterLine(matching.Count)}{PickedLine()}";
+        _filterCount.Text = _filter.Trim().Length == 0 ? "" : $"{matching.Count:N0} of {_node.Children.Count:N0}";
+
+        var rows = new StackPanel { Spacing = 0 };
+        rows.Children.Add(FolderHeader());
+        double total = Math.Max(1, _node.Bytes);
         if (_folderOrder.Count == 0)
         {
             var note = _filter.Length > 0
@@ -1588,26 +1630,115 @@ public sealed class MainWindow : Window
         }
         foreach (var c in _folderOrder)
         {
-            bool selected = ReferenceEquals(c, _folderSelected >= 0 && _folderSelected < _folderOrder.Count ? _folderOrder[_folderSelected] : null);
+            bool selected = _folderPicked.Contains(c.Path);
             var name = c.Name;
             var size = Units.Human(c.Bytes);
             var share = c.Bytes / total * 100;
             var items = c.IsFile ? "—" : c.ItemCount.ToString("N0");
             var when = c.Modified?.LocalDateTime.ToString("yyyy-MM-dd HH:mm") ?? "—";
             var row = Row(new[] { name, size, share.ToString("0.0") + "%", items, when }, selected: selected,
-                spoken: $"{name}, {size}, {share:0.0} percent of the folder, {items} {(c.IsFile ? "" : (c.ItemCount == 1 ? "item" : "items"))}, modified {when}");
+                spoken: $"{name}, {size}, {share:0.0} percent of the folder, {items} {(c.IsFile ? "" : (c.ItemCount == 1 ? "item" : "items"))}, modified {when}{(selected ? ", picked" : "")}");
             row.PointerPressed += (_, e) =>
             {
                 if (e.ClickCount >= 2)
                 {
-                    if (c.Children.Count > 0) { _up.Push(_node!); _node = c; _folderSelected = -1; ShowFolder(); }
+                    if (c.Children.Count > 0) { _up.Push(_node!); _node = c; _folderSelected = -1; _folderPicked.Clear(); ShowFolder(); }
                     else { var problem = OpenPath(c.Path); _status.Text = problem.Length == 0 ? "Opened " + c.Name : problem; }
                 }
-                else { _folderSelected = _folderOrder.IndexOf(c); ShowFolder(); }
+                else
+                {
+                    int at = _folderOrder.IndexOf(c);
+                    if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) PickRangeTo(at);
+                    else if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) PickToggle(at);
+                    else PickOnly(at);
+                    ShowFolder();
+                }
             };
             rows.Children.Add(row);
         }
-        Scroll(rows, "Click a column heading to sort · / filters by name · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves it to the bin");
+        Scroll(rows, "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin");
+    }
+
+    /// <summary>How many rows are picked and how big they are, or nothing when it is just the cursor row.</summary>
+    private string PickedLine()
+    {
+        if (_folderPicked.Count <= 1) return "";
+        long bytes = _folderOrder.Where(c => _folderPicked.Contains(c.Path)).Sum(c => c.Bytes);
+        return $" · {_folderPicked.Count} picked, {Units.Human(bytes)}";
+    }
+
+    private void PickOnly(int at)
+    {
+        if (at < 0 || at >= _folderOrder.Count) return;
+        _folderSelected = at;
+        _folderPicked.Clear();
+        _folderPicked.Add(_folderOrder[at].Path);
+    }
+
+    private void PickToggle(int at)
+    {
+        if (at < 0 || at >= _folderOrder.Count) return;
+        var path = _folderOrder[at].Path;
+        _folderSelected = at;
+        if (!_folderPicked.Remove(path)) _folderPicked.Add(path);
+        if (_folderPicked.Count == 0) _folderPicked.Add(path);
+    }
+
+    /// <summary>From the cursor row to the clicked row, both ends included.</summary>
+    private void PickRangeTo(int at)
+    {
+        if (at < 0 || at >= _folderOrder.Count || _folderOrder.Count == 0) return;
+        int from = _folderSelected >= 0 && _folderSelected < _folderOrder.Count ? _folderSelected : at;
+        int lo = Math.Min(from, at), hi = Math.Max(from, at);
+        _folderPicked.Clear();
+        for (int i = lo; i <= hi; i++) _folderPicked.Add(_folderOrder[i].Path);
+        _folderSelected = at;
+    }
+
+    /// <summary>Extending with Shift+arrow: the row the cursor moved onto joins the picked set.</summary>
+    private void PickExtendTo(int at)
+    {
+        if (at < 0 || at >= _folderOrder.Count) return;
+        _folderSelected = at;
+        var path = _folderOrder[at].Path;
+        if (!_folderPicked.Contains(path)) _folderPicked.Add(path);
+    }
+
+    private void PickAll()
+    {
+        _folderPicked.Clear();
+        foreach (var c in _folderOrder) _folderPicked.Add(c.Path);
+        if (_folderSelected < 0 && _folderOrder.Count > 0) _folderSelected = 0;
+        ShowFolder();
+    }
+
+    /// <summary>
+    /// Delete on the folder view. One row keeps the old two-press habit; several rows are
+    /// moved in one batch through the same bin and journal, and the second press says how
+    /// many and how much before anything moves.
+    /// </summary>
+    private void DeletePicked()
+    {
+        var picked = _folderOrder.Where(c => _folderPicked.Contains(c.Path)).ToList();
+        if (picked.Count == 0) { Say("Pick a row first, then press Delete."); return; }
+        if (picked.Count == 1) { DeleteToBin(picked[0].Path); return; }
+
+        var key = string.Join("\u0001", picked.Select(p => p.Path).OrderBy(p => p, StringComparer.Ordinal));
+        long bytes = picked.Sum(p => p.Bytes);
+        if (_armedDeleteSet != key)
+        {
+            _armedDeleteSet = key;
+            Say($"Press Delete again to move {picked.Count} items ({Units.Human(bytes)}) to the bin. Nothing is deleted, and all of them can be restored.");
+            return;
+        }
+        _armedDeleteSet = null;
+        if (!TryBin(out var bin)) return;
+        var result = BulkActions.MoveToBin(bin!, picked.Select(p => p.Path).ToList(), "deleted from the window");
+        Program.Log.Info($"batch to the bin: {result.Moved} of {result.Total} items, {result.Bytes} bytes");
+        Say(result.Summary);
+        _folderSelected = -1;
+        _folderPicked.Clear();
+        RefreshAfterChange();
     }
 
     /// <summary>
