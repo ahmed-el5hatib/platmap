@@ -21,6 +21,13 @@ and an empty folder is listed and can be entered. See
 
 ### Added
 
+- **Recent folders in the sidebar.** The last six folders you were in, newest first, each
+  with its path underneath, and one click goes back there. It is filled from the same trail
+  Alt+Left and Alt+Right walk, so there is one record of where you have been rather than two
+  that can disagree; the folder you are standing in is left out of the list. Proven in the
+  running app on Linux: drilling into alpha, beta and gamma left RECENT reading gamma, beta,
+  alpha, and clicking beta went there with "Went to /tmp/demo8/beta." on the status line.
+
 - **Ctrl+Z puts back the last move or rename.** The journal already holds both paths of
   every move and rename, so the undo is that record walked backwards, written down like any
   other change. It refuses instead of guessing when the file is no longer where the last
