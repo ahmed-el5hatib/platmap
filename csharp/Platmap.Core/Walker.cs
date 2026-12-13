@@ -18,6 +18,9 @@ public sealed class ScanResult
     public double Seconds { get; init; }
     public IReadOnlyList<string> Denied { get; init; } = Array.Empty<string>();
     public double FilesPerSecond => Seconds > 0 ? FileCount / Seconds : 0;
+
+    /// <summary>Set when this result came from a saved tree rather than a fresh walk.</summary>
+    public DateTimeOffset? FromCacheAt { get; init; }
 }
 
 /// <summary>
