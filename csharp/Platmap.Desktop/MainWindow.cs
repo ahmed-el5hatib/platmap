@@ -354,6 +354,33 @@ public sealed class MainWindow : Window
                     e.Handled = true;
                 }
                 break;
+            case Key.F:
+                if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+                {
+                    ToggleFoldersFirst();
+                    e.Handled = true;
+                }
+                break;
+            case Key.Home:
+                if (_folderOrder.Count > 0) { PickOnly(0); ShowFolder(); }
+                e.Handled = true;
+                break;
+            case Key.End:
+                if (_folderOrder.Count > 0) { PickOnly(_folderOrder.Count - 1); ShowFolder(); }
+                e.Handled = true;
+                break;
+            case Key.PageUp:
+                if (_folderOrder.Count > 0) { PickOnly(Math.Max(0, _folderSelected - 15)); ShowFolder(); }
+                e.Handled = true;
+                break;
+            case Key.PageDown:
+                if (_folderOrder.Count > 0) { PickOnly(Math.Min(_folderOrder.Count - 1, Math.Max(0, _folderSelected) + 15)); ShowFolder(); }
+                e.Handled = true;
+                break;
+            case Key.F5:
+                RereadFolder();
+                e.Handled = true;
+                break;
             case Key.OemQuestion:   // the / key on a US layout
             case Key.Divide:
                 OpenFilter();
@@ -1614,7 +1641,7 @@ public sealed class MainWindow : Window
         var source = listing.Ok ? listing.Entries : _node.Children;
 
         var matching = Filtering.ByName(source, _filter);
-        var ordered = Sorting.Order(matching, _sortKey, _sortAsc);
+        var ordered = Sorting.Order(matching, _sortKey, _sortAsc, Program.Settings.FoldersFirst);
         _folderOrder.Clear();
         _folderOrder.AddRange(ordered.Take(300));
 
@@ -1638,7 +1665,7 @@ public sealed class MainWindow : Window
         if (_folderPicked.Count == 0 && _folderSelected >= 0 && _folderSelected < _folderOrder.Count)
             _folderPicked.Add(_folderOrder[_folderSelected].Path);
 
-        _meta.Text = $"{_node.Path} · {Units.Human(_node.Bytes)} · {source.Count:N0} items · {SortLine()}{FilterLine(matching.Count)}{PickedLine()}";
+        _meta.Text = $"{_node.Path} · {Units.Human(_node.Bytes)} · {source.Count:N0} items · {SortLine()}{FoldersLine()}{FilterLine(matching.Count)}{PickedLine()}";
         _filterCount.Text = _filter.Trim().Length == 0 ? "" : $"{matching.Count:N0} of {source.Count:N0}";
 
         var rows = new StackPanel { Spacing = 0 };
@@ -1683,7 +1710,7 @@ public sealed class MainWindow : Window
             };
             rows.Children.Add(row);
         }
-        Scroll(rows, "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin");
+        Scroll(rows, "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin");
     }
 
     /// <summary>How many rows are picked and how big they are, or nothing when it is just the cursor row.</summary>
@@ -1886,6 +1913,23 @@ public sealed class MainWindow : Window
         ShowFolder();
     }
 
+    /// <summary>F: folders above files or mixed in, remembered between runs.</summary>
+    private void ToggleFoldersFirst()
+    {
+        Program.Settings.FoldersFirst = !Program.Settings.FoldersFirst;
+        try { Program.Settings.Save(); } catch (Exception ex) { Program.Log.Warn("settings not saved: " + ex.Message); }
+        Say(Program.Settings.FoldersFirst ? "Folders are kept above files." : "Folders and files are ordered together.");
+        ShowFolder();
+    }
+
+    /// <summary>F5: read the folder again, so a file that changed on disk shows its new size.</summary>
+    private void RereadFolder()
+    {
+        if (_node is null) return;
+        ShowFolder();
+        Say("Read " + Short(_node.Path) + " again: " + _folderOrder.Count + " rows.");
+    }
+
     private string SortLine() => _sortKey switch
     {
         SortKey.Name => _sortAsc ? "sorted by name, A to Z" : "sorted by name, Z to A",
@@ -1894,6 +1938,8 @@ public sealed class MainWindow : Window
         SortKey.Modified => _sortAsc ? "sorted by modified time, oldest first" : "sorted by modified time, newest first",
         _ => "sorted",
     };
+
+    private string FoldersLine() => Program.Settings.FoldersFirst ? " · folders first" : "";
 
     private string FilterLine(int matched)
     {

@@ -149,4 +149,16 @@ public class LogFileTests : IDisposable
         log.Info("this cannot be written anywhere");
         Assert.Empty(log.Files());
     }
+
+    [Fact]
+    public void FoldersFirstIsRemembered()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "platmap-settings-" + Guid.NewGuid().ToString("N") + ".json");
+
+        var settings = new Settings { FoldersFirst = true };
+        settings.Save(path);
+
+        Assert.True(Settings.Load(path).FoldersFirst);
+        File.Delete(path);
+    }
 }
