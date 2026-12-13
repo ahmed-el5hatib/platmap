@@ -148,6 +148,12 @@ public sealed class MainWindow : Window
     private void OnWindowKey(object? sender, KeyEventArgs e)
     {
         if (e.Handled) return;
+        if (e.Key == Key.L && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            AskGoTo();
+            e.Handled = true;
+            return;
+        }
         // A text field keeps its own keys, including the arrows and Enter.
         var focused = FocusManager?.GetFocusedElement();
         if (focused is TextBox box && !box.IsEffectivelyVisible) focused = null;   // a closed prompt must not keep the keys
@@ -845,6 +851,88 @@ public sealed class MainWindow : Window
         }
     }
 
+    /// <summary>Jump to a folder by typing its path, or to the folder holding a file.</summary>
+    private void AskGoTo()
+    {
+        var here = _node?.Path ?? _root;
+        Ask("Go to folder", here.TrimEnd(Path.DirectorySeparatorChar), GoTo, whole: true);
+    }
+
+    private void GoTo(string typed)
+    {
+        var text = (typed ?? "").Trim().Trim('"');
+        if (text.Length == 0)
+        {
+            Say("Nothing was typed, so nothing changed.");
+            return;
+        }
+        string path;
+        try
+        {
+            path = Path.GetFullPath(Environment.ExpandEnvironmentVariables(text));
+        }
+        catch (Exception ex)
+        {
+            Say("That is not a path this machine can read: " + ex.Message + ". Nothing changed.");
+            return;
+        }
+
+        bool isFile = File.Exists(path);
+        var folder = isFile ? Path.GetDirectoryName(path) ?? "" : path;
+        if (folder.Length == 0 || !Directory.Exists(folder))
+        {
+            Say("There is no folder at " + path + ". Nothing changed.");
+            return;
+        }
+
+        if (isFile) _selectAfterRefresh = path;
+        if (Under(folder, _root))
+        {
+            var top = _scan?.Root ?? _node;
+            if (top is null)
+            {
+                Say("The disk is still being read. Try again in a moment.");
+                return;
+            }
+            var trail = Trail(top, folder);
+            if (trail.Count == 0)
+            {
+                Say("That folder is inside the drive but not in the map yet. Reading the disk again.");
+                _reopenPath = folder;
+                RefreshAfterChange();
+                return;
+            }
+            _node = trail[^1];
+            _up.Clear();
+            for (int i = 0; i < trail.Count - 1; i++) _up.Push(trail[i]);
+            _folderSelected = -1;
+            _view = "folder";
+            ShowFolder();
+            Say("Went to " + folder + ".");
+            return;
+        }
+
+        _root = folder;
+        _node = null;
+        _up.Clear();
+        _folderSelected = -1;
+        _view = "folder";
+        Program.Log.Info("root changed from the window: " + folder);
+        // Not Say(): the scan's own line should replace this the moment it lands.
+        _status.Text = "Reading " + folder + " …";
+        _statusSticky = DateTime.MinValue;
+        StartScan();
+    }
+
+    /// <summary>True when a path is the same as, or sits inside, a folder.</summary>
+    private static bool Under(string path, string folder)
+    {
+        var p = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
+        var f = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar);
+        if (string.Equals(p, f, StringComparison.OrdinalIgnoreCase)) return true;
+        return p.StartsWith(f + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
     private void NewFolderHere()
     {
         var parent = _view == "folder" && _node is not null ? _node.Path : _root;
@@ -868,14 +956,14 @@ public sealed class MainWindow : Window
         }
     }
 
-    private void Ask(string title, string initial, Action<string> commit)
+    private void Ask(string title, string initial, Action<string> commit, bool whole = false)
     {
         _promptLabel.Text = title;
         _promptBox.Text = initial;
         _promptCommit = commit;
         _promptBar.IsVisible = true;
         // The extension stays out of the selection: renaming usually keeps it.
-        var dot = initial.LastIndexOf('.');
+        var dot = whole ? -1 : initial.LastIndexOf('.');
         _promptBox.SelectionStart = 0;
         _promptBox.SelectionEnd = dot > 0 ? dot : initial.Length;
         Dispatcher.UIThread.Post(() => _promptBox.Focus());
@@ -1379,7 +1467,7 @@ public sealed class MainWindow : Window
             };
             rows.Children.Add(row);
         }
-        Scroll(rows, "Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Delete moves it to the bin");
+        Scroll(rows, "Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Delete moves it to the bin");
     }
 
     private Control Row(string[] cells, bool header = false, bool selected = false, string? spoken = null)
