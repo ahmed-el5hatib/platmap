@@ -27,6 +27,12 @@ public sealed class MainWindow : Window
 
     private readonly string _root;
     private ScanResult? _scan;
+    private FileIndex? _index;
+    private TextBox? _searchBox;
+    private readonly DispatcherTimer _searchTimer = new() { Interval = TimeSpan.FromMilliseconds(140) };
+    private List<SearchHit> _hits = new();
+    private int _selected = -1;
+    private readonly StackPanel _resultRows = new() { Spacing = 0 };
     private DupesResult? _dupes;
     private CleanupPlan? _plan;
     private Node? _node;
@@ -50,6 +56,15 @@ public sealed class MainWindow : Window
         Background = Bg;
         Content = BuildShell();
         Opened += (_, _) => StartScan();
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            {
+                if (_searchBox is null) ShowSearch();
+                _searchBox?.Focus();
+                e.Handled = true;
+            }
+        };
     }
 
     private static IBrush Solid(string hex) => new SolidColorBrush(Color.Parse(hex));
@@ -98,6 +113,7 @@ public sealed class MainWindow : Window
         };
         var stack = new StackPanel { Spacing = 4 };
         stack.Children.Add(new TextBlock { Text = "Platmap", FontSize = 17, FontWeight = FontWeight.Bold, Foreground = TextBrush, Margin = new Thickness(6, 0, 0, 14) });
+        stack.Children.Add(Nav("Search", () => ShowSearch()));
         stack.Children.Add(Nav("Storage map", () => ShowMap()));
         stack.Children.Add(Nav("Folder view", () => ShowFolder()));
         stack.Children.Add(Nav("Duplicates", () => ShowDuplicates()));
@@ -149,6 +165,17 @@ public sealed class MainWindow : Window
                 _stats.Text = $"{Units.Human(scan.Root.Bytes)} read\n{scan.FileCount:N0} files\n{scan.Seconds:0.00} s · {scan.FilesPerSecond:N0} files/s" +
                               (scan.Denied.Count > 0 ? $"\n{scan.Denied.Count} folders unreadable" : "\nNo unreadable folders");
                 _status.Text = $"Real scan of {_root}: every size here came from reading the disk just now";
+                var scanned = scan;
+                Task.Run(() =>
+                {
+                    var built = FileIndex.Build(scanned);
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        _index = built;
+                        if (_searchBox is not null) _searchBox.IsEnabled = true;
+                        if (Program.ViewArg == "search") ShowSearch();
+                    });
+                });
                 switch (Program.ViewArg)
                 {
                     case "folder": ShowFolder(); break;
@@ -158,6 +185,208 @@ public sealed class MainWindow : Window
                 }
             });
         });
+    }
+
+    // ---------- search ----------
+
+    private void ShowSearch()
+    {
+        _headline.Text = "Search";
+        _meta.Text = _index is null
+            ? "Building the index of " + _root + " …"
+            : $"{_index.Count:N0} files indexed · {Units.Human(_index.TotalBytes)} · every word has to appear";
+
+        _searchBox = new TextBox
+        {
+            Watermark = "Type part of a name or a folder, then press Enter",
+            FontSize = 15,
+            Padding = new Thickness(12, 9),
+            IsEnabled = _index is not null,
+            Text = Program.SearchArg ?? "",
+        };
+        _searchBox.TextChanged += (_, _) => { _searchTimer.Stop(); _searchTimer.Start(); };
+        _searchBox.KeyDown += OnSearchKey;
+        _searchTimer.Tick += (_, _) => { _searchTimer.Stop(); RunSearch(_searchBox?.Text ?? ""); };
+
+        var panel = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*") };
+        var box = new Border
+        {
+            Background = Panel,
+            BorderBrush = Line,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(12),
+            Child = _searchBox,
+        };
+        Grid.SetRow(box, 0);
+        panel.Children.Add(box);
+
+        var hint = new TextBlock
+        {
+            Text = "Ctrl+F jumps here · Up and Down move · Enter opens the folder that holds the file · Esc clears",
+            FontSize = 11.5,
+            Foreground = Dim2,
+            Margin = new Thickness(2, 8, 0, 8),
+        };
+        Grid.SetRow(hint, 1);
+        panel.Children.Add(hint);
+
+        _resultRows.Children.Clear();
+        var results = new Border
+        {
+            Background = Panel,
+            BorderBrush = Line,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            ClipToBounds = true,
+            Child = new ScrollViewer { Content = _resultRows },
+        };
+        Grid.SetRow(results, 2);
+        panel.Children.Add(results);
+
+        _content.Children.Clear();
+        _content.Children.Add(panel);
+
+        if (_index is not null && !string.IsNullOrWhiteSpace(_searchBox.Text)) RunSearch(_searchBox.Text);
+        _searchBox.Focus();
+        if (Program.SearchArg is { Length: > 0 } q) { _searchBox.Text = q; _searchBox.CaretIndex = q.Length; }
+    }
+
+    private void OnSearchKey(object? sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Down:
+                if (_hits.Count > 0) { _selected = Math.Min(_selected + 1, _hits.Count - 1); RenderHits(); }
+                e.Handled = true;
+                break;
+            case Key.Up:
+                if (_hits.Count > 0) { _selected = Math.Max(_selected - 1, 0); RenderHits(); }
+                e.Handled = true;
+                break;
+            case Key.Enter:
+                if (_selected >= 0 && _selected < _hits.Count) Reveal(_hits[_selected].Path);
+                else if (_hits.Count > 0) { _selected = 0; Reveal(_hits[0].Path); }
+                e.Handled = true;
+                break;
+            case Key.Escape:
+                if (_searchBox is not null) { _searchBox.Text = ""; RunSearch(""); }
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void RunSearch(string query)
+    {
+        var index = _index;
+        if (index is null) return;
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            _hits = new List<SearchHit>();
+            _selected = -1;
+            RenderHits();
+            return;
+        }
+        var sw = Stopwatch.StartNew();
+        Task.Run(() => index.Search(query, 200)).ContinueWith(t =>
+        {
+            var hits = t.Result.ToList();
+            var ms = sw.Elapsed.TotalMilliseconds;
+            Dispatcher.UIThread.Post(() =>
+            {
+                _hits = hits;
+                _selected = hits.Count > 0 ? 0 : -1;
+                var shown = hits.Count >= 200 ? "first 200 matches" : hits.Count + (hits.Count == 1 ? " match" : " matches");
+                _meta.Text = $"{shown} in {ms:0.0} ms · {index.Count:N0} files indexed · every word has to appear";
+                RenderHits();
+            });
+        });
+    }
+
+    private void RenderHits()
+    {
+        _resultRows.Children.Clear();
+        _resultRows.Children.Add(HeaderRow(new[] { "Name", "Size", "Folder", "Why it matched" }));
+        if (_hits.Count == 0)
+        {
+            _resultRows.Children.Add(new Border
+            {
+                Padding = new Thickness(14, 16),
+                Child = new TextBlock
+                {
+                    Text = string.IsNullOrWhiteSpace(_searchBox?.Text) ? "Type to search every file on this drive." : "Nothing on this drive matches all of those words.",
+                    FontSize = 13,
+                    Foreground = Dim,
+                },
+            });
+            return;
+        }
+        for (int i = 0; i < _hits.Count; i++)
+        {
+            var hit = _hits[i];
+            var row = HitRow(hit, i == _selected);
+            var captured = i;
+            row.PointerPressed += (_, _) => { _selected = captured; RenderHits(); };
+            row.DoubleTapped += (_, _) => Reveal(hit.Path);
+            _resultRows.Children.Add(row);
+        }
+    }
+
+    private static Control HeaderRow(string[] cells)
+    {
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,90,*,180"), Margin = new Thickness(12, 0) };
+        for (int i = 0; i < cells.Length; i++)
+        {
+            var tb = new TextBlock { Text = cells[i], FontSize = 11, Foreground = Dim2, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            if (i is 1 or 3) tb.HorizontalAlignment = HorizontalAlignment.Right;
+            if (i == 1) tb.Margin = new Thickness(0, 0, 14, 0);
+            if (i == 2) tb.Margin = new Thickness(6, 0, 6, 0);
+            Grid.SetColumn(tb, i);
+            g.Children.Add(tb);
+        }
+        return new Border { Height = 32, Background = Solid("#f7f9fb"), BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = g };
+    }
+
+    private static Control HitRow(SearchHit hit, bool selected)
+    {
+        var name = Path.GetFileName(hit.Path);
+        var folder = Path.GetDirectoryName(hit.Path) ?? "";
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,90,*,180"), Margin = new Thickness(12, 0) };
+        var cells = new[]
+        {
+            new TextBlock { Text = name, FontSize = 13, Foreground = TextBrush, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
+            new TextBlock { Text = Units.Human(hit.Bytes), FontSize = 12, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right },
+            new TextBlock { Text = folder, FontSize = 12, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
+            new TextBlock { Text = hit.Why, FontSize = 11.5, Foreground = Dim2, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis },
+        };
+        cells[1].Margin = new Thickness(0, 0, 14, 0);
+        cells[2].Margin = new Thickness(6, 0, 6, 0);
+        for (int i = 0; i < cells.Length; i++) { Grid.SetColumn(cells[i], i); g.Children.Add(cells[i]); }
+        return new Border
+        {
+            Height = 31,
+            Background = selected ? Solid("#e8f0fc") : Panel,
+            BorderBrush = Line,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = g,
+        };
+    }
+
+    /// <summary>Show the file in the folder that holds it. Nothing is opened or changed.</summary>
+    private void Reveal(string path)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+                Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true });
+            else
+                Process.Start(new ProcessStartInfo("xdg-open", "\"" + (Path.GetDirectoryName(path) ?? _root) + "\"") { UseShellExecute = true });
+            _status.Text = "Showed " + path + " in its folder";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "Could not open the folder: " + ex.Message;
+        }
     }
 
     // ---------- map ----------

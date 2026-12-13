@@ -28,7 +28,7 @@ move is journalled before it happens, and Restore puts a file back where it came
 | Treemap layout | working, area equals bytes, checked numerically |
 | Folder view | working, sortable, drill-in |
 | Duplicate finder | working, 1,327 groups and 674.5 MB found on /usr |
-| Index and search | working in the core, 132,828 files indexed in 1.41 s, queries in 3-6 ms (about 60 ms for words that match most of the drive) |
+| Search | working in the window, 132,828 files indexed in 1.41 s, a query answered in 2.5-7.7 ms for selective words (about 60 ms for words that match most of the drive) |
 | Suggestion engine | working, read-only, rolls up to a few lines |
 | Journal and bin | built and tested |
 | Cleanup screen | working: plan, confirm, move to the bin, restore |

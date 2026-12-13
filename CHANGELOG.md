@@ -25,6 +25,15 @@ All notable changes to this project are recorded here. The format follows
 - `Platmap.Cli index <root> <out.idx>` and `Platmap.Cli search <idx> "<query>"`.
   `--scan` forces the plain scan so the two paths can be compared.
 
+- **Search in the window.** A search field over the whole drive: type, and every
+  file whose name or folder holds all of the words appears with its size, its
+  folder, and the reason it matched ("the name is exactly this", "the name starts
+  with it", "the folder path contains it"). Up and Down move, Enter shows the file
+  in its folder, Esc clears, Ctrl+F jumps to the field. Measured on /usr in the
+  window: "font" answered in 7.7 ms over 132,828 files, "egypt" in 2.5 ms. The
+  index is built in the background after the scan, so the window stays usable
+  while it is built.
+
 ### Changed
 
 - The index file is now format 3, carrying the word dictionary: 17.4 MB instead
@@ -37,7 +46,9 @@ All notable changes to this project are recorded here. The format follows
   word common enough to match most of the drive in about 60 ms, the same as the
   scan. On a machine with more cores the scan gets faster too; that has not been
   measured.
-- Not wired into the window yet.
+- Search has been run and screenshotted on Linux under a virtual display, not on
+  Windows yet. Typing, Up/Down and the result list are exercised; Enter (reveal in
+  folder) and Ctrl+F are written but not yet exercised.
 
 ## [0.1.1] - 2026-12-13
 

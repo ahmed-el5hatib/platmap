@@ -13,12 +13,14 @@ internal static class Program
 {
     public static string? RootArg;
     public static string ViewArg = "map";
+    public static string? SearchArg;
 
     [STAThread]
     public static void Main(string[] args)
     {
         RootArg = args.FirstOrDefault(a => !a.StartsWith("--"));
         ViewArg = args.FirstOrDefault(a => a.StartsWith("--view="))?.Substring(7) ?? "map";
+        SearchArg = args.FirstOrDefault(a => a.StartsWith("--search="))?.Substring(9);
         AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace().StartWithClassicDesktopLifetime(args);
     }
 }
