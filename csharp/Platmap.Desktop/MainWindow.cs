@@ -229,6 +229,7 @@ public sealed class MainWindow : Window
             if (e.Key == Key.C) { ClipPicked(cut: false); e.Handled = true; return; }
             if (e.Key == Key.X) { ClipPicked(cut: true); e.Handled = true; return; }
             if (e.Key == Key.V) { PasteIntoFolder(); e.Handled = true; return; }
+            if (e.Key == Key.Z) { UndoLast(); e.Handled = true; return; }
         }
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
@@ -1732,7 +1733,7 @@ public sealed class MainWindow : Window
             };
             rows.Children.Add(row);
         }
-        Scroll(rows, "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type · Alt+Enter shows what is on the selected row · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin");
+        Scroll(rows, "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Ctrl+Z puts back the last move · Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type · Alt+Enter shows what is on the selected row · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin");
     }
 
     /// <summary>How many rows are picked and how big they are, or nothing when it is just the cursor row.</summary>
@@ -1809,6 +1810,21 @@ public sealed class MainWindow : Window
         Say(cut
             ? $"{what} ({Units.Human(bytes)}) ready to move. Ctrl+V puts it in the folder you are in."
             : $"{what} ({Units.Human(bytes)}) on the clipboard. Ctrl+V copies it into the folder you are in.");
+    }
+
+    /// <summary>Ctrl+Z: put back the last thing that moved a file, from the journal.</summary>
+    private void UndoLast()
+    {
+        if (!TryBin(out var bin)) return;
+        var result = Undo.LastMove(bin!.Journal);
+        Program.Log.Info("undo: " + result.Sentence);
+        Say(result.Sentence);
+        if (result.Ok)
+        {
+            _folderSelected = -1;
+            _folderPicked.Clear();
+            RefreshAfterChange();
+        }
     }
 
     /// <summary>

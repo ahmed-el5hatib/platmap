@@ -21,6 +21,18 @@ and an empty folder is listed and can be entered. See
 
 ### Added
 
+- **Ctrl+Z puts back the last move or rename.** The journal already holds both paths of
+  every move and rename, so the undo is that record walked backwards, written down like any
+  other change. It refuses instead of guessing when the file is no longer where the last
+  change left it, when something now sits where it came from, or when that folder is gone,
+  and it says which of those it is. Copies are not undone: undoing one would mean deleting
+  something, and nothing in this app deletes outside the bin on purpose. Core is
+  `Undo.LastMove` with 7 tests: a rename, a move into another folder, the undo written down
+  as its own move, nothing to undo, a file that has moved on, something in the way, and a
+  folder put back with everything inside it. Proven in the running app on Linux: invoice.pdf
+  moved to /tmp/demo7-dest with Ctrl+Shift+M, Ctrl+Z put it back and the log reads
+  `undo: Put invoice.pdf back to /tmp/demo7/invoice.pdf.`, with the destination empty again.
+
 - **Send the picked rows to a folder you type.** Ctrl+Shift+C copies and Ctrl+Shift+M moves
   the picked rows to a folder named in the one-line box, which starts on the folder you are
   in and offers back the last destination used. Moving a file into a folder you are not
