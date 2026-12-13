@@ -30,7 +30,7 @@ try
             {
                 Skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { binPath },
             });
-            var plan = CleanupPlan.FromDuplicates(dupes);
+            var plan = CleanupPlan.FromDuplicates(dupes, protectedPaths: Settings.Load().Protected);
 
             var payload = new
             {
