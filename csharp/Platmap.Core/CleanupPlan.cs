@@ -13,10 +13,12 @@ public sealed class CleanupPlan
     public IReadOnlyList<string> Skipped { get; init; } = Array.Empty<string>();
     public long Bytes => Items.Sum(i => i.Expected.Bytes);
 
-    public static CleanupPlan FromDuplicates(DupesResult dupes, string binFolderName = ".platmap-bin")
+    public static CleanupPlan FromDuplicates(DupesResult dupes, string binFolderName = ".platmap-bin",
+        IReadOnlyList<string>? protectedPaths = null)
     {
         var items = new List<CleanupItem>();
         var skipped = new List<string>();
+        var protect = protectedPaths ?? Array.Empty<string>();
 
         foreach (var group in dupes.Groups)
         {
@@ -52,12 +54,30 @@ public sealed class CleanupPlan
                     skipped.Add("cannot read " + path + ": " + ex.Message);
                     continue;
                 }
+                // A folder the user named as protected is never proposed for moving, even
+                // when it holds the extra copy: the group is still reported, the file is not.
+                var guard = protect.FirstOrDefault(p => IsUnder(path, p));
+                if (guard is not null)
+                {
+                    skipped.Add("kept: " + path + " is inside the protected folder " + guard);
+                    continue;
+                }
                 items.Add(new CleanupItem(path, expected, "dupe:" + group.Hash[..12], "duplicate of " + keep));
             }
         }
 
         items.Sort((a, b) => b.Expected.Bytes.CompareTo(a.Expected.Bytes));
         return new CleanupPlan { Items = items, Skipped = skipped };
+    }
+
+    /// <summary>True when the path is the folder itself or sits inside it.</summary>
+    public static bool IsUnder(string path, string folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder)) return false;
+        var p = path.Replace('\\', '/').TrimEnd('/');
+        var f = folder.Replace('\\', '/').TrimEnd('/');
+        return p.Equals(f, StringComparison.OrdinalIgnoreCase)
+               || p.StartsWith(f + "/", StringComparison.OrdinalIgnoreCase);
     }
 }
 
