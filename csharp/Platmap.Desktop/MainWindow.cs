@@ -2415,17 +2415,33 @@ public sealed class MainWindow : Window
         {
             EnsureSide();
             _side!.Reload();
-            var two = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,*") };
-            Grid.SetColumn(left, 0);
-            two.Children.Add(left);
-            var right = _side.Build(_sideActive);
-            Grid.SetColumn(right, 2);
-            two.Children.Add(right);
-            body = two;
+            // The second pane is built once and then kept mounted, so typing in its filter
+            // box is not interrupted by the window redrawing around it.
+            _splitGrid ??= BuildSplitGrid();
+            _leftHost!.Content = left;
+            _rightHost!.Content ??= _side.Build(_sideActive);
+            _side.Update(_sideActive);
+            body = _splitGrid;
         }
         Grid.SetRow(body, 1);
         grid.Children.Add(body);
         _content.Children.Add(grid);
+    }
+
+    private Grid? _splitGrid;
+    private ContentControl? _leftHost;
+    private ContentControl? _rightHost;
+
+    private Grid BuildSplitGrid()
+    {
+        var two = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,*") };
+        _leftHost = new ContentControl();
+        Grid.SetColumn(_leftHost, 0);
+        two.Children.Add(_leftHost);
+        _rightHost = new ContentControl();
+        Grid.SetColumn(_rightHost, 2);
+        two.Children.Add(_rightHost);
+        return two;
     }
 
     /// <summary>The second pane starts on the folder above this one, which is where things usually go.</summary>
