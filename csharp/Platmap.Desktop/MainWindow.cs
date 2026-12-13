@@ -262,6 +262,25 @@ public sealed class MainWindow : Window
         var sw = Stopwatch.StartNew();
         Task.Run(() =>
         {
+            // A saved tree comes first: the map is drawn from last run's walk while the
+            // disk is read again in the background.
+            var cached = TreeStore.TryLoad(_root);
+            if (cached is not null)
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (_scan is not null) return;   // the fresh walk got there first
+                    _scan = cached;
+                    _node = cached.Root;
+                    _stats.Text = $"Saved map from {cached.FromCacheAt?.ToLocalTime():HH:mm}\n{Units.Human(cached.Root.Bytes)}\n{cached.FileCount:N0} files\nrefreshing…";
+                    _status.Text = $"Map from the saved walk at {cached.FromCacheAt?.ToLocalTime():HH:mm}; reading the disk again now";
+                    Program.Log.Info($"map drawn from the saved tree at {cached.FromCacheAt:u}");
+                    if (Program.ViewArg is "folder") ShowFolder(); else ShowMap();
+                });
+            }
+        });
+        Task.Run(() =>
+        {
             // A saved index comes first: the search works before the scan finishes.
             var loaded = IndexStore.TryLoad(_root);
             if (loaded is not null)
@@ -303,6 +322,18 @@ public sealed class MainWindow : Window
                 Program.Log.Info($"scan {_root}: {scan.FileCount} files, {scan.Root.Bytes} bytes, {scan.Seconds:0.00} s, {scan.Denied.Count} folders unreadable");
                 foreach (var denied in scan.Denied) Program.Log.Warn("could not read " + denied);
                 var scanned = scan;
+                Task.Run(() =>
+                {
+                    try
+                    {
+                        var bytes = TreeStore.Save(scanned);
+                        Program.Log.Info($"tree saved: {bytes} bytes -> {TreeStore.PathFor(scanned.Root.Path)}");
+                    }
+                    catch (Exception ex)
+                    {
+                        Program.Log.Error("could not save the tree for " + scanned.Root.Path, ex);
+                    }
+                });
                 Task.Run(() =>
                 {
                     var built = FileIndex.Build(scanned);
