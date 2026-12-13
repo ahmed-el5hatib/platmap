@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.1.5] - 2026-12-14
+
+Copy, cut and paste between folders; the folder list is the whole folder, read from disk;
+and an empty folder is listed and can be entered. See
+[docs/RELEASE-0.1.5.md](docs/RELEASE-0.1.5.md).
+
 ### Added
 
 - **The folder list is the whole folder.** The list used to come from the scan, and the
