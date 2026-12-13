@@ -4,7 +4,7 @@ namespace Platmap.Core;
 public sealed class Node
 {
     public required string Name { get; init; }
-    public required string Path { get; init; }
+    public required string Path { get; set; }
 
     /// <summary>Bytes under this node. For a folder: every file inside it, at any depth.</summary>
     public long Bytes { get; set; }
