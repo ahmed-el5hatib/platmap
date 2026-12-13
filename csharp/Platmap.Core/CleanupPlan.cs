@@ -1,0 +1,85 @@
+namespace Platmap.Core;
+
+public sealed record CleanupItem(string Path, FileExpectation Expected, string SuggestionId, string Reason);
+
+/// <summary>
+/// What a cleanup confirm button is allowed to act on. Only groups where every
+/// member was fully hashed can become items: a group matched on a prefix is
+/// display-only, no matter what the screen shows.
+/// </summary>
+public sealed class CleanupPlan
+{
+    public IReadOnlyList<CleanupItem> Items { get; init; } = Array.Empty<CleanupItem>();
+    public IReadOnlyList<string> Skipped { get; init; } = Array.Empty<string>();
+    public long Bytes => Items.Sum(i => i.Expected.Bytes);
+
+    public static CleanupPlan FromDuplicates(DupesResult dupes)
+    {
+        var items = new List<CleanupItem>();
+        var skipped = new List<string>();
+
+        foreach (var group in dupes.Groups)
+        {
+            if (!group.Exact)
+            {
+                skipped.Add($"group of {group.Paths.Count} files at {Units.Human(group.Bytes)} matched on a prefix only; not offered for cleanup");
+                continue;
+            }
+            if (group.Paths.Count < 2)
+            {
+                skipped.Add("a group of one is not a duplicate");
+                continue;
+            }
+
+            // Keep the oldest copy: the newer ones are usually the downloads and the copies.
+            var keep = DuplicateKeeper.Choose(group.Paths);
+            foreach (var path in group.Paths.Where(p => !string.Equals(p, keep, StringComparison.Ordinal)))
+            {
+                FileExpectation expected;
+                try
+                {
+                    var info = new FileInfo(path);
+                    if (!info.Exists) { skipped.Add("gone since the scan: " + path); continue; }
+                    if (info.Length != group.Bytes) { skipped.Add("size changed since the scan: " + path); continue; }
+                    expected = new FileExpectation(info.Length, info.LastWriteTimeUtc, group.Hash);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    skipped.Add("cannot read " + path + ": " + ex.Message);
+                    continue;
+                }
+                items.Add(new CleanupItem(path, expected, "dupe:" + group.Hash[..12], "duplicate of " + keep));
+            }
+        }
+
+        items.Sort((a, b) => b.Expected.Bytes.CompareTo(a.Expected.Bytes));
+        return new CleanupPlan { Items = items, Skipped = skipped };
+    }
+}
+
+public sealed record MoveOutcome(string Path, bool Moved, string? Reason, BinEntry? Entry);
+
+/// <summary>
+/// Which copy to keep. Oldest first, then the shortest path, then plain order, so
+/// the choice is the same every time and can be explained in one sentence.
+/// </summary>
+public static class DuplicateKeeper
+{
+    public static string Choose(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0) throw new ArgumentException("no copies to choose from", nameof(paths));
+        return paths
+            .Select(p => (Path: p, Modified: Modified(p), Length: p.Length))
+            .OrderBy(x => x.Modified)
+            .ThenBy(x => x.Length)
+            .ThenBy(x => x.Path, StringComparer.Ordinal)
+            .First().Path;
+    }
+
+    private static DateTimeOffset Modified(string path)
+    {
+        try { return new FileInfo(path).LastWriteTimeUtc; }
+        catch (IOException) { return DateTimeOffset.MaxValue; }
+        catch (UnauthorizedAccessException) { return DateTimeOffset.MaxValue; }
+    }
+}
