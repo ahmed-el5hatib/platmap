@@ -6,7 +6,20 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Two panes side by side.** A second folder beside the list, with its own rows, its own
+  sort and its own picks, so a move or a copy does not need a walk: pick rows on one side,
+  press F6 to move them or F7 to copy them into the folder the other side is showing. Click
+  a side to make it the one the keys act on and the other side draws with a blue edge, Tab
+  switches without the mouse, and the second folder is remembered between runs
+  (`settings.json`, `splitView` and `splitFolder`). It reads its list from the disk the same
+  way the first pane does, so it never shows a folder's top twelve files as if that were the
+  folder. The transfer is the same `Transfers.To` and the same journal as a paste, so a
+  refusal is a sentence and a move can be put back with Ctrl+Z. Proven in the running app on
+  Linux: with the second pane on /tmp/demo9, F6 on `sub` moved it across and the log reads
+  `move: 1 of 1 items into /tmp/demo9, 90000 bytes`. Two new tests: the pane and its folder
+  survive a save and a load, and the pane is off until it is asked for. 180 tests pass.
 
 ## [0.1.7] - 2026-12-14
 

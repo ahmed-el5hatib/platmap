@@ -16,16 +16,17 @@ public sealed class MainWindow : Window
     private static readonly string[] Palette =
         { "#4b87bd", "#3f9c7c", "#7f66b5", "#52667d", "#ad8440", "#8f6a9c", "#4f7f96", "#7a8f5a", "#a05f5f", "#3f8fa8" };
 
-    private static readonly IBrush Bg = Solid("#eef1f5");
-    private static readonly IBrush Panel = Solid("#ffffff");
-    private static readonly IBrush Line = Solid("#e0e5ec");
-    private static readonly IBrush TextBrush = Solid("#131a23");
-    private static readonly IBrush Dim = Solid("#5a6a7c");
-    private static readonly IBrush Dim2 = Solid("#8794a3");
-    private static readonly IBrush Accent = Solid("#2f6fd0");
-    private static readonly IBrush Green = Solid("#1c8f61");
-    private static readonly IBrush Red = Solid("#c8382f");
-    private static readonly IBrush MapBg = Solid("#f3f6f9");
+    internal static readonly IBrush Bg = Solid("#eef1f5");
+    internal static readonly IBrush Panel = Solid("#ffffff");
+    internal static readonly IBrush Line = Solid("#e0e5ec");
+    internal static readonly IBrush TextBrush = Solid("#131a23");
+    internal static readonly IBrush Dim = Solid("#5a6a7c");
+    internal static readonly IBrush Dim2 = Solid("#8794a3");
+    internal static readonly IBrush Accent = Solid("#2f6fd0");
+    internal static readonly IBrush Green = Solid("#1c8f61");
+    internal static readonly IBrush Red = Solid("#c8382f");
+    internal static readonly IBrush MapBg = Solid("#f3f6f9");
+    internal static readonly IBrush RowHead = Solid("#f7f9fb");
 
     private string _root;
     private ScanResult? _scan;
@@ -63,6 +64,11 @@ public sealed class MainWindow : Window
     // What is picked in the folder view: paths, not row numbers, so a re-sort or a filter
     // keeps the same files picked. The cursor (_folderSelected) is always one of them.
     private readonly List<string> _folderPicked = new();
+
+    /// <summary>Two panes side by side: the second one browses a folder to move things into.</summary>
+    private bool _split = Program.Settings.SplitView;
+    private SidePane? _side;
+    private bool _sideActive;
     private string? _armedDeleteSet;
     private string? _armedEmptyBin;
 
@@ -153,7 +159,7 @@ public sealed class MainWindow : Window
         AddHandler(KeyDownEvent, OnWindowKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
-    private static IBrush Solid(string hex) => new SolidColorBrush(Color.Parse(hex));
+    internal static IBrush Solid(string hex) => new SolidColorBrush(Color.Parse(hex));
 
     /// <summary>
     /// FNV-1a, not string.GetHashCode: the built-in hash is salted per process, so the
@@ -301,6 +307,38 @@ public sealed class MainWindow : Window
 
     private void FolderKey(KeyEventArgs e)
     {
+        // With two panes open the keys follow the side that was clicked last, and F6 and F7
+        // carry the picked rows across, which is the whole reason the second pane is there.
+        if (_split && _side is not null)
+        {
+            if (e.Key == Key.Tab) { _sideActive = !_sideActive; ShowFolder(); e.Handled = true; return; }
+            if (e.Key == Key.F6) { TransferBetweenSides(copy: false); e.Handled = true; return; }
+            if (e.Key == Key.F7) { TransferBetweenSides(copy: true); e.Handled = true; return; }
+            if (_sideActive)
+            {
+                switch (e.Key)
+                {
+                    case Key.Up: _side.MoveBy(-1, extend: e.KeyModifiers.HasFlag(KeyModifiers.Shift)); e.Handled = true; return;
+                    case Key.Down: _side.MoveBy(1, extend: e.KeyModifiers.HasFlag(KeyModifiers.Shift)); e.Handled = true; return;
+                    case Key.Home: _side.Jump(toEnd: false); e.Handled = true; return;
+                    case Key.End: _side.Jump(toEnd: true); e.Handled = true; return;
+                    case Key.PageUp: _side.MoveBy(-15); e.Handled = true; return;
+                    case Key.PageDown: _side.MoveBy(15); e.Handled = true; return;
+                    case Key.Enter: _side.Enter(); e.Handled = true; return;
+                    case Key.Back: _side.Up(); e.Handled = true; return;
+                    case Key.Delete: DeleteInSide(); e.Handled = true; return;
+                    case Key.F5:
+                        _side.Reload();
+                        Say("Other pane read again: " + _side.Rows.Count + " rows.");
+                        ShowFolder();
+                        e.Handled = true;
+                        return;
+                    case Key.A:
+                        if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) { _side.PickAll(); e.Handled = true; return; }
+                        break;
+                }
+            }
+        }
         switch (e.Key)
         {
             case Key.Up:
@@ -1778,7 +1816,10 @@ public sealed class MainWindow : Window
             };
             rows.Children.Add(row);
         }
-        Scroll(rows, "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Ctrl+Z puts back the last move · Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type · Alt+Enter shows what is on the selected row · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin");
+        var hint = _split
+            ? "Tab switches sides · F6 moves the picked rows to the other side · F7 copies them there · Ctrl or Shift with a click picks several · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy and paste · Ctrl+Z puts back the last move · Enter opens · Backspace goes up · F2 renames · Delete moves to the bin · / filters by name · Alt+Enter shows the row"
+            : "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Ctrl+Z puts back the last move · Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type · Alt+Enter shows what is on the selected row · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin";
+        ShowFolderBody(Table(rows), hint);
     }
 
     /// <summary>How many rows are picked and how big they are, or nothing when it is just the cursor row.</summary>
@@ -2182,7 +2223,7 @@ public sealed class MainWindow : Window
         }
     }
 
-    private Control Row(string[] cells, bool header = false, bool selected = false, string? spoken = null)
+    internal static Control Row(string[] cells, bool header = false, bool selected = false, string? spoken = null)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,110,90,80,150"), Margin = new Thickness(12, 0) };
         for (int i = 0; i < cells.Length; i++)
@@ -2216,18 +2257,21 @@ public sealed class MainWindow : Window
         return border;
     }
 
+    /// <summary>One rounded table with its own scroller, which both panes are built from.</summary>
+    private static Control Table(Control content) => new Border
+    {
+        Background = Panel,
+        BorderBrush = Line,
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(10),
+        ClipToBounds = true,
+        Child = new ScrollViewer { Content = content },
+    };
+
     private void Scroll(Control content, string? hint = null)
     {
         _content.Children.Clear();
-        var table = new Border
-        {
-            Background = Panel,
-            BorderBrush = Line,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            ClipToBounds = true,
-            Child = new ScrollViewer { Content = content },
-        };
+        var table = Table(content);
         if (hint is null)
         {
             _content.Children.Add(table);
@@ -2240,6 +2284,174 @@ public sealed class MainWindow : Window
         Grid.SetRow(table, 1);
         grid.Children.Add(table);
         _content.Children.Add(grid);
+    }
+
+    // ---------- two panes ----------
+
+    /// <summary>
+    /// The folder view with its hint line and, when it is on, a second pane beside the list.
+    /// The second pane is there for one job: holding the folder things are going into, so a
+    /// move does not need a walk.
+    /// </summary>
+    private void ShowFolderBody(Control left, string hint)
+    {
+        _content.Children.Clear();
+        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(2, 0, 0, 8) };
+        var toggle = new Button
+        {
+            Content = _split ? "One pane" : "Two panes",
+            FontSize = 11.5,
+            Padding = new Thickness(9, 3),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(toggle, _split ? "Close the second pane" : "Open a second pane beside this folder");
+        toggle.Click += (_, _) => ToggleSplit();
+        Grid.SetColumn(toggle, 0);
+        bar.Children.Add(toggle);
+        var hintText = new TextBlock
+        {
+            Text = hint,
+            FontSize = 11.5,
+            Foreground = Dim2,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(10, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(hintText, 1);
+        bar.Children.Add(hintText);
+        Grid.SetRow(bar, 0);
+        grid.Children.Add(bar);
+
+        Control body = left;
+        if (_split)
+        {
+            EnsureSide();
+            _side!.Reload();
+            var two = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,*") };
+            Grid.SetColumn(left, 0);
+            two.Children.Add(left);
+            var right = _side.Build(_sideActive);
+            Grid.SetColumn(right, 2);
+            two.Children.Add(right);
+            body = two;
+        }
+        Grid.SetRow(body, 1);
+        grid.Children.Add(body);
+        _content.Children.Add(grid);
+    }
+
+    /// <summary>The second pane starts on the folder above this one, which is where things usually go.</summary>
+    private void EnsureSide()
+    {
+        if (_side is null)
+        {
+            var here = (_node?.Path ?? _root).TrimEnd(Path.DirectorySeparatorChar);
+            var start = Program.Settings.SplitFolder is { Length: > 0 } saved && Directory.Exists(saved)
+                ? saved
+                : Path.GetDirectoryName(here) ?? _root;
+            if (!Directory.Exists(start)) start = _root;
+            _side = new SidePane(start)
+            {
+                Say = message => Say(message),
+                OpenFile = OpenPath,
+                Changed = () => { if (_view == "folder") ShowFolder(); },
+                Activated = () => { _sideActive = true; },
+            };
+            Program.Log.Info("second pane opened on " + _side.Folder);
+        }
+    }
+
+    private void ToggleSplit()
+    {
+        _split = !_split;
+        Program.Settings.SplitView = _split;
+        if (_split)
+        {
+            EnsureSide();
+            if (_side is not null) Program.Settings.SplitFolder = _side.Folder;
+        }
+        Program.Settings.Save();
+        _sideActive = false;
+        if (_view == "folder") ShowFolder();
+        Say(_split
+            ? "Two panes. Tab switches sides, F6 moves the picked rows to the other side, F7 copies them there."
+            : "One pane.");
+    }
+
+    /// <summary>F6 and F7: carry the picked rows from the side that was clicked last to the other one.</summary>
+    private void TransferBetweenSides(bool copy)
+    {
+        if (!_split || _side is null)
+        {
+            Say("The second pane is closed, so there is no other side to send to. The Two panes button opens it.");
+            return;
+        }
+        bool fromLeft = !_sideActive;
+        var picked = fromLeft
+            ? _folderOrder.Where(c => _folderPicked.Contains(c.Path)).Select(c => c.Path).ToList()
+            : _side.PickedPaths();
+        var dest = fromLeft ? _side.Folder : (_node?.Path ?? _root);
+        if (picked.Count == 0) { Say("Pick a row first, then press " + (copy ? "F7." : "F6.")); return; }
+        var from = Path.GetFullPath(fromLeft ? (_node?.Path ?? _root) : _side.Folder).TrimEnd(Path.DirectorySeparatorChar);
+        if (string.Equals(Path.GetFullPath(dest).TrimEnd(Path.DirectorySeparatorChar), from, StringComparison.OrdinalIgnoreCase))
+        {
+            Say("Both panes are showing " + from + ", so there is nowhere to put it.");
+            return;
+        }
+        TransferTo(picked, dest, copy);
+        _side.Reload();
+    }
+
+    /// <summary>Delete on the other pane, through the same bin and journal as everywhere else.</summary>
+    private void DeleteInSide()
+    {
+        if (_side is null) return;
+        var picked = _side.Rows.Where(c => _side.Picked.Contains(c.Path)).ToList();
+        if (picked.Count == 0) { Say("Pick a row in the other pane first, then press Delete."); return; }
+        if (picked.Count == 1)
+        {
+            var path = picked[0].Path;
+            if (_armedDeletePath != path)
+            {
+                _armedDeletePath = path;
+                Say($"Press Delete again to move {picked[0].Name} to the bin. Nothing is deleted, and it can be restored.");
+                return;
+            }
+            _armedDeletePath = null;
+            if (!TryBin(out var bin)) return;
+            try
+            {
+                var entry = bin!.Move(path, "deleted from the window");
+                Program.Log.Info($"moved to the bin: {path} -> {entry.BinPath}");
+                Say($"Moved {picked[0].Name} to the bin. Restore it from Cleanup. Nothing was deleted.");
+                _side.Reload();
+                RefreshAfterChange();
+            }
+            catch (Exception ex)
+            {
+                var (_, sentence) = Failures.Describe(ex, path);
+                Say(sentence);
+                Program.Log.Warn("delete refused: " + sentence);
+            }
+            return;
+        }
+
+        var key = string.Join("\u0001", picked.Select(p => p.Path).OrderBy(p => p, StringComparer.Ordinal));
+        long bytes = picked.Sum(p => p.Bytes);
+        if (_armedDeleteSet != key)
+        {
+            _armedDeleteSet = key;
+            Say($"Press Delete again to move {picked.Count} items ({Units.Human(bytes)}) to the bin. Nothing is deleted, and all of them can be restored.");
+            return;
+        }
+        _armedDeleteSet = null;
+        if (!TryBin(out var bin2)) return;
+        var result = BulkActions.MoveToBin(bin2!, picked.Select(p => p.Path).ToList(), "deleted from the window");
+        Program.Log.Info($"batch to the bin: {result.Moved} of {result.Total} items, {result.Bytes} bytes");
+        Say(result.Summary);
+        _side.Reload();
+        RefreshAfterChange();
     }
 
     // ---------- duplicates ----------
