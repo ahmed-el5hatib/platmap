@@ -48,7 +48,8 @@ public sealed class MainWindow : Window
     {
         _root = Program.RootArg is { Length: > 0 } given
             ? Path.GetFullPath(given)
-            : (OperatingSystem.IsWindows() ? (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:") + "\\" : "/");
+            : Program.Settings.StartFolder
+              ?? (OperatingSystem.IsWindows() ? (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:") + "\\" : "/");
         if (OperatingSystem.IsWindows() && _root.Length == 2 && _root[1] == ':') _root += "\\";
         Title = "Platmap";
         Width = 1440;
@@ -157,7 +158,9 @@ public sealed class MainWindow : Window
         var sw = Stopwatch.StartNew();
         Task.Run(() =>
         {
-            var scan = Walker.Scan(_root, new ScanOptions { CollectFiles = true });
+            var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.Combine(_root, ".platmap-bin") };
+            foreach (var excluded in Program.Settings.Excluded) skip.Add(excluded);
+            var scan = Walker.Scan(_root, new ScanOptions { CollectFiles = true, Skip = skip });
             Dispatcher.UIThread.Post(() =>
             {
                 _scan = scan;
@@ -165,10 +168,12 @@ public sealed class MainWindow : Window
                 _stats.Text = $"{Units.Human(scan.Root.Bytes)} read\n{scan.FileCount:N0} files\n{scan.Seconds:0.00} s · {scan.FilesPerSecond:N0} files/s" +
                               (scan.Denied.Count > 0 ? $"\n{scan.Denied.Count} folders unreadable" : "\nNo unreadable folders");
                 _status.Text = $"Real scan of {_root}: every size here came from reading the disk just now";
+                Program.Log.Info($"scan {_root}: {scan.FileCount} files, {scan.Root.Bytes} bytes, {scan.Seconds:0.00} s, {scan.Denied.Count} folders unreadable");
                 var scanned = scan;
                 Task.Run(() =>
                 {
                     var built = FileIndex.Build(scanned);
+                    Program.Log.Info($"index built: {built.Count} files in {built.BuildSeconds:0.00} s");
                     Dispatcher.UIThread.Post(() =>
                     {
                         _index = built;
@@ -288,15 +293,20 @@ public sealed class MainWindow : Window
             return;
         }
         var sw = Stopwatch.StartNew();
-        Task.Run(() => index.Search(query, 200)).ContinueWith(t =>
+        Task.Run(() => index.Search(query, Program.Settings.SearchResults)).ContinueWith(t =>
         {
+            if (t.IsFaulted)
+            {
+                Program.Log.Error("search failed for \"" + query + "\"", t.Exception);
+                return;
+            }
             var hits = t.Result.ToList();
             var ms = sw.Elapsed.TotalMilliseconds;
             Dispatcher.UIThread.Post(() =>
             {
                 _hits = hits;
                 _selected = hits.Count > 0 ? 0 : -1;
-                var shown = hits.Count >= 200 ? "first 200 matches" : hits.Count + (hits.Count == 1 ? " match" : " matches");
+                var shown = hits.Count >= Program.Settings.SearchResults ? "first " + Program.Settings.SearchResults + " matches" : hits.Count + (hits.Count == 1 ? " match" : " matches");
                 _meta.Text = $"{shown} in {ms:0.0} ms · {index.Count:N0} files indexed · every word has to appear";
                 RenderHits();
             });
