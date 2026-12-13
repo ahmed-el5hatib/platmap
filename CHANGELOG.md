@@ -23,6 +23,15 @@ All notable changes to this project are recorded here. The format follows
   it." The search field is named "Search every file on this drive". A `--a11y-dump` flag
   prints every accessible name in the window so the names can be checked without a
   screen reader; the output above came from it.
+- **The map is kept between runs too.** The walked tree is saved next to the index
+  (3.3 MB for 132,828 files) and drawn on the next start while the disk is read again in
+  the background; the status line says when the map was saved and that it is refreshing.
+  Measured on /usr: the process started at 19:33:45.389, the saved map was on screen at
+  19:33:45.950, and the fresh walk finished at 19:33:46.712, so the window shows the map
+  about 0.76 s before the walk could have produced one. On a drive with millions of
+  files that gap is the whole walk. A missing or damaged tree file is ignored, a save
+  writes a temporary file and moves it into place, and a refused folder stays marked as
+  refused in the saved tree. Six new tests (106 in total).
 - **The index is kept between runs.** It is saved to the app's own folder (one file per
   folder indexed, 17.4 MB for 132,828 files) and loaded on the next start, so search
   works before the scan has finished. Measured on /usr, one core: cold start scans and
