@@ -33,6 +33,11 @@ public sealed class MainWindow : Window
     private List<SearchHit> _hits = new();
     private int _selected = -1;
     private readonly StackPanel _resultRows = new() { Spacing = 0 };
+    private string _view = "map";
+    private readonly List<Node> _mapOrder = new();
+    private int _mapSelected = -1;
+    private readonly List<Node> _folderOrder = new();
+    private int _folderSelected = -1;
     private DupesResult? _dupes;
     private CleanupPlan? _plan;
     private Node? _node;
@@ -57,18 +62,92 @@ public sealed class MainWindow : Window
         Background = Bg;
         Content = BuildShell();
         Opened += (_, _) => StartScan();
-        KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
-            {
-                if (_searchBox is null) ShowSearch();
-                _searchBox?.Focus();
-                e.Handled = true;
-            }
-        };
+        // Tunnel, not bubble: arrow keys are otherwise eaten by whatever control has
+        // focus (a sidebar button swallows them for focus navigation).
+        AddHandler(KeyDownEvent, OnWindowKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
     private static IBrush Solid(string hex) => new SolidColorBrush(Color.Parse(hex));
+
+    /// <summary>
+    /// Keyboard path for the two views that draw their own content: arrows move a
+    /// selection, Enter goes in, Backspace comes back out. The search field handles its
+    /// own keys and marks them handled, so they never reach here twice.
+    /// </summary>
+    private void OnWindowKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled) return;
+        // A text field keeps its own keys, including the arrows and Enter.
+        var focused = FocusManager?.GetFocusedElement();
+        if (focused is TextBox or ComboBox or Avalonia.Controls.Primitives.SelectingItemsControl) return;
+        if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            if (_searchBox is null) ShowSearch();
+            _searchBox?.Focus();
+            e.Handled = true;
+            return;
+        }
+        if (_view == "map") MapKey(e);
+        else if (_view == "folder") FolderKey(e);
+    }
+
+    private void MapKey(KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Left:
+            case Key.Up:
+                if (_mapOrder.Count > 0) { _mapSelected = Math.Max(0, _mapSelected <= 0 ? 0 : _mapSelected - 1); ShowMap(); }
+                e.Handled = true;
+                break;
+            case Key.Right:
+            case Key.Down:
+                if (_mapOrder.Count > 0) { _mapSelected = Math.Min(_mapOrder.Count - 1, _mapSelected + 1); ShowMap(); }
+                e.Handled = true;
+                break;
+            case Key.Enter:
+                if (_mapSelected >= 0 && _mapSelected < _mapOrder.Count && _mapOrder[_mapSelected].Children.Count > 0)
+                {
+                    _up.Push(_node!);
+                    _node = _mapOrder[_mapSelected];
+                    _mapSelected = -1;
+                    ShowMap();
+                }
+                e.Handled = true;
+                break;
+            case Key.Back:
+                if (_up.Count > 0) { _node = _up.Pop(); _mapSelected = -1; ShowMap(); }
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void FolderKey(KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Up:
+                if (_folderOrder.Count > 0) { _folderSelected = Math.Max(0, _folderSelected <= 0 ? 0 : _folderSelected - 1); ShowFolder(); }
+                e.Handled = true;
+                break;
+            case Key.Down:
+                if (_folderOrder.Count > 0) { _folderSelected = Math.Min(_folderOrder.Count - 1, _folderSelected + 1); ShowFolder(); }
+                e.Handled = true;
+                break;
+            case Key.Enter:
+                if (_folderSelected >= 0 && _folderSelected < _folderOrder.Count)
+                {
+                    var chosen = _folderOrder[_folderSelected];
+                    if (chosen.Children.Count > 0) { _up.Push(_node!); _node = chosen; _folderSelected = -1; ShowFolder(); }
+                }
+                e.Handled = true;
+                break;
+            case Key.Back:
+                if (_up.Count > 0) { _node = _up.Pop(); _folderSelected = -1; ShowFolder(); }
+                e.Handled = true;
+                break;
+        }
+    }
 
     private Control BuildShell()
     {
@@ -199,6 +278,7 @@ public sealed class MainWindow : Window
 
     private void ShowSearch()
     {
+        _view = "search";
         _headline.Text = "Search";
         _meta.Text = _index is null
             ? "Building the index of " + _root + " …"
@@ -406,6 +486,7 @@ public sealed class MainWindow : Window
 
     private void ShowSettings()
     {
+        _view = "settings";
         var settings = Program.Settings;
         _headline.Text = "Settings";
         _meta.Text = "Saved in " + Settings.DefaultPath;
@@ -581,6 +662,7 @@ public sealed class MainWindow : Window
     private void ShowMap()
     {
         if (_scan is null || _node is null) { Placeholder("Reading the disk…"); return; }
+        _view = "map";
         _headline.Text = "Storage map";
         _meta.Text = $"{_node.Path} · {Units.Human(_node.Bytes)} · {_node.Children.Count} items";
 
@@ -704,6 +786,9 @@ public sealed class MainWindow : Window
 
         var kids = _node.Children.Where(c => c.Bytes > 0).ToList();
         if (kids.Count == 0) return;
+        _mapOrder.Clear();
+        _mapOrder.AddRange(kids);
+        if (_mapSelected >= _mapOrder.Count) _mapSelected = _mapOrder.Count - 1;
         var tiles = Treemap.Squarify(kids.Select(k => (double)k.Bytes).ToList(), new Platmap.Core.Rect(6, 6, w - 12, h - 12));
         double total = kids.Sum(k => (double)k.Bytes);
 
@@ -711,11 +796,12 @@ public sealed class MainWindow : Window
         {
             var node = kids[tile.Index];
             var color = Palette[Math.Abs(node.Name.GetHashCode()) % Palette.Length];
+            bool selected = tile.Index == _mapSelected;
             var box = new Border
             {
                 Background = new SolidColorBrush(Color.Parse(color)),
-                BorderBrush = MapBg,
-                BorderThickness = new Thickness(2),
+                BorderBrush = selected ? Accent : MapBg,
+                BorderThickness = new Thickness(selected ? 4 : 2),
                 CornerRadius = new CornerRadius(2),
                 Width = Math.Max(0, tile.Rect.W),
                 Height = Math.Max(0, tile.Rect.H),
@@ -742,7 +828,12 @@ public sealed class MainWindow : Window
             {
                 if (e.ClickCount >= 2)
                 {
-                    if (node.Children.Count > 0) { _up.Push(_node!); _node = node; ShowMap(); }
+                    if (node.Children.Count > 0) { _up.Push(_node!); _node = node; _mapSelected = -1; ShowMap(); }
+                }
+                else if (_mapSelected != tile.Index)
+                {
+                    _mapSelected = tile.Index;
+                    ShowMap();
                 }
             };
             canvas.Children.Add(box);
@@ -754,30 +845,36 @@ public sealed class MainWindow : Window
     private void ShowFolder()
     {
         if (_node is null) { Placeholder("Reading the disk…"); return; }
+        _view = "folder";
         _headline.Text = "Folder view";
         _meta.Text = $"{_node.Path} · {Units.Human(_node.Bytes)} · {_node.ItemCount} items";
 
         var rows = new StackPanel { Spacing = 0 };
         rows.Children.Add(Row(new[] { "Name", "Size", "Of folder", "Items", "Modified" }, header: true));
         double total = Math.Max(1, _node.Bytes);
-        foreach (var c in _node.Children.OrderByDescending(c => c.Bytes).Take(300))
+        _folderOrder.Clear();
+        _folderOrder.AddRange(_node.Children.OrderByDescending(c => c.Bytes).Take(300));
+        if (_folderSelected >= _folderOrder.Count) _folderSelected = _folderOrder.Count - 1;
+        foreach (var c in _folderOrder)
         {
+            bool selected = ReferenceEquals(c, _folderSelected >= 0 && _folderSelected < _folderOrder.Count ? _folderOrder[_folderSelected] : null);
             var name = c.Name;
             var size = Units.Human(c.Bytes);
             var share = c.Bytes / total * 100;
             var items = c.IsFile ? "—" : c.ItemCount.ToString("N0");
             var when = c.Modified?.LocalDateTime.ToString("yyyy-MM-dd HH:mm") ?? "—";
-            var row = Row(new[] { name, size, share.ToString("0.0") + "%", items, when });
+            var row = Row(new[] { name, size, share.ToString("0.0") + "%", items, when }, selected: selected);
             row.PointerPressed += (_, e) =>
             {
-                if (e.ClickCount >= 2 && c.Children.Count > 0) { _up.Push(_node!); _node = c; ShowFolder(); }
+                if (e.ClickCount >= 2 && c.Children.Count > 0) { _up.Push(_node!); _node = c; _folderSelected = -1; ShowFolder(); }
+                else { _folderSelected = _folderOrder.IndexOf(c); ShowFolder(); }
             };
             rows.Children.Add(row);
         }
         Scroll(rows);
     }
 
-    private Control Row(string[] cells, bool header = false)
+    private Control Row(string[] cells, bool header = false, bool selected = false)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,110,90,80,150"), Margin = new Thickness(12, 0) };
         for (int i = 0; i < cells.Length; i++)
@@ -792,13 +889,17 @@ public sealed class MainWindow : Window
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
             if (i >= 1) tb.HorizontalAlignment = i == 4 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            // Numbers must not run into the column beside them: the item count and the
+            // date were reading as one string ("802026-12-12 05:07").
+            if (i == 3) tb.Margin = new Thickness(0, 0, 16, 0);
+            if (i == 4) tb.Margin = new Thickness(8, 0, 0, 0);
             Grid.SetColumn(tb, i);
             g.Children.Add(tb);
         }
         return new Border
         {
             Height = header ? 32 : 31,
-            Background = header ? Solid("#f7f9fb") : Panel,
+            Background = header ? Solid("#f7f9fb") : selected ? Solid("#e8f0fc") : Panel,
             BorderBrush = Line,
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = g,
@@ -823,6 +924,7 @@ public sealed class MainWindow : Window
 
     private async void ShowDuplicates()
     {
+        _view = "duplicates";
         if (_scan is null) { Placeholder("Reading the disk…"); return; }
         _headline.Text = "Duplicates";
         _meta.Text = "Hashing same-size files, then the whole file for the survivors";
@@ -861,6 +963,7 @@ public sealed class MainWindow : Window
 
     private async void ShowCleanup()
     {
+        _view = "cleanup";
         if (_scan is null) { Placeholder("Reading the disk…"); return; }
         _headline.Text = "Cleanup";
         _meta.Text = "Nothing leaves the disk: files move into a bin inside the folder, and every move is journalled first";
