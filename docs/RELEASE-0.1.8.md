@@ -4,8 +4,12 @@
 `C:\Program Files\Platmap`, adds a Start menu shortcut and a desktop shortcut, and
 appears in Add or Remove Programs with its own uninstaller.
 
-**No install:** `platmap-0.1.8-win-x64.zip` is the same build as a folder, and
-`platmap-0.1.8-portable.exe` is the whole app in one file.
+**No install:** `platmap-0.1.8-win-x64.zip` is the same build as a folder.
+
+**What the machine needs:** the [.NET 8 runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
+(x64). This release does not bundle it, while 0.1.7 and earlier did; without it Windows
+says the runtime is missing and stops. If that is a problem, stay on 0.1.7 until the
+bundled build is back.
 
 ## What you get that 0.1.7 did not have
 
@@ -60,6 +64,8 @@ arrow keys reaching the markers.
 **Not run, and said plainly:**
 - Nothing has been launched on Windows, including this installer. The Start menu shortcut,
   the Add or Remove Programs entry and the uninstaller are built but unproven.
+- This build needs the .NET 8 runtime installed and does not carry it, so the download is
+  about a tenth of the size of 0.1.7's.
 - The disk-full message is unit-tested by injecting the failure. It has not been seen on a
   real full drive.
 - No screen reader has been used.

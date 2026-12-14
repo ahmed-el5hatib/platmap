@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [0.1.8] - 2026-12-14
 
+### Changed
+
+- **The 0.1.8 downloads need the .NET 8 runtime and do not bundle it.** 0.1.7 and earlier
+  carried the runtime inside the installer, the folder zip and the portable executable, which
+  made them 31 MB, 42 MB and 90 MB. The builds here are the same code without it: the installer
+  is 6.6 MB and the folder zip 9.2 MB. Without the runtime installed Windows says so and stops,
+  so this is a real trade and it is written down rather than discovered.
+
 ### Added
 
 - **Empty folders are on the map.** A folder with no bytes had no tile, so it was invisible and
