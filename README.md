@@ -9,14 +9,16 @@ the map, where the arrows and Enter reach them like any other tile.
 Windows is the target. The core is C# on .NET 8 and the interface is its own native
 window (Avalonia): no browser, no local server, no localhost address.
 
-**[Download the Windows installer](https://github.com/ahmed-el5hatib/platmap/releases/tag/v0.1.8)**:
-run `platmap-setup-0.1.8.exe`. It installs to Program Files, adds a Start menu
+**[Download the Windows installer](https://github.com/ahmed-el5hatib/platmap/releases/tag/v0.1.9)**:
+run `platmap-setup-0.1.9.exe`. It installs to Program Files, adds a Start menu
 shortcut, and uninstalls cleanly, and it carries the .NET runtime inside it, so nothing
 else is needed. There is also a folder zip. Both are linked from the release page and kept
-in the repository at `dist/v0.1.8` on the `release-assets-0.1.8` branch, because they are
+in the repository at `dist/v0.1.9` on the `release-assets-0.1.9` branch, because they are
 31 MB and 42 MB and the release attach path used to build them stops at 25 MB. It has not
-been launched on Windows yet, and neither has the installer.
-[What has run where](docs/RELEASE-0.1.8.md).
+been launched on Windows yet, and neither has the installer, so if it will not start, run
+`platmap-doctor.cmd` beside it: [when it will not start](#when-it-will-not-start) says what
+it prints and which file to send.
+[What has run where](docs/RELEASE-0.1.9.md).
 
 **Nothing here deletes a file.** Cleanup moves files into a bin inside the folder, every
 move is journalled before it happens, and Restore puts a file back where it came from. That bin
