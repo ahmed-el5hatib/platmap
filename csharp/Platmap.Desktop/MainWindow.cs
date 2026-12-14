@@ -310,6 +310,10 @@ public sealed class MainWindow : Window
                 }
                 e.Handled = true;
                 break;
+            case Key.Delete:
+                if (_mapSelected >= 0 && _mapSelected < _mapOrder.Count) DeleteToBin(_mapOrder[_mapSelected].Path);
+                e.Handled = true;
+                break;
             case Key.Back:
                 if (_up.Count > 0) { _node = _up.Pop(); _mapSelected = -1; ShowMap(); }
                 e.Handled = true;
