@@ -6,6 +6,15 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Alt+Enter shows the whole row from a search result.** The folder view has had this card since
+  early on; the search results answered Enter and Shift+Enter and nothing else, so seeing a hit's
+  exact path and byte count meant opening the file or showing it in its folder first. Proven in
+  the running app on Linux: searched "invoice" in /tmp/demo14, pressed Alt+Enter, and the card
+  showed Path /tmp/demo14/invoice-march.bin, Kind BIN file, Size 123,456 bytes (120.6 KB) and the
+  modified time, above the results, with nothing opened.
+
 ### Fixed
 
 - **Shift with a click picks a range in the second pane.** It used to toggle one row, exactly
