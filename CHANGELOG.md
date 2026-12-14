@@ -8,6 +8,15 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **Empty folders are on the map.** A folder with no bytes had no tile, so it was invisible and
+  the arrow keys could not reach it: the map drew only what had bytes. Every child with no bytes
+  (an empty folder, or a zero-byte file) now gets a small marker in a strip under the map, with
+  the keys and Enter reaching it exactly like a tile, and the strip sizes itself so all of them
+  fit. The area rule is untouched for everything that has bytes. Proven in the running app on
+  Linux on /tmp/demo16 (two folders with bytes, three empty folders, one zero-byte file): the two
+  kept their share of the area and four markers drew under the map, with the right arrow ringing
+  the third of them.
+
 - **Search results can be picked like rows.** Ctrl with a click picks one at a time, Shift with a
   click picks a range, Ctrl+A picks every result, and Delete then moves the whole set to the bin in
   one press pair. The keys the query box used to swallow (Delete, Ctrl+A, the arrows, Alt+Enter)

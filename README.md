@@ -2,7 +2,9 @@
 
 A file manager that draws your disk before it lists it. The storage map is nested
 rectangles where a tile's area is exactly the bytes it stands for, so the answer to
-"where did my space go" is the picture, not a number you have to trust.
+"where did my space go" is the picture, not a number you have to trust. A folder with no bytes in
+it has no area to draw, so empty folders and zero-byte files get a small marker in a strip under
+the map, where the arrows and Enter reach them like any other tile.
 
 Windows is the target. The core is C# on .NET 8 and the interface is its own native
 window (Avalonia): no browser, no local server, no localhost address.
@@ -47,6 +49,12 @@ results, without opening the file. The same key does the same thing in the folde
 
 *Search over 132,828 files: "font" answered in 7.7 ms, each row saying why it matched.*
 
+![Empty folders on the map](docs/screenshots/map-empty-folders-light.png)
+
+*/tmp/demo16 has two folders with bytes and three empty ones plus a zero-byte file. The two with
+bytes keep their share of the area exactly; the four with nothing in them are the small markers
+under the map, and the third press of the right arrow ringed the third of them.*
+
 ![The storage map of /usr](docs/screenshots/map-light.png)
 
 */usr: 132,828 files, 6.2 GB, scanned in 0.4 s. Every tile is proportional to its folder.*
@@ -56,7 +64,7 @@ results, without opening the file. The same key does the same thing in the folde
 | Piece | State |
 | --- | --- |
 | Read-only scanner | working, 132,828 files in 0.4 s on a Linux tree, ~325,000 files/s |
-| Treemap layout | working, area equals bytes, checked numerically |
+| Treemap layout | working, area equals bytes, checked numerically; empty folders and zero-byte files have no bytes to draw, so they are drawn as markers under the map and the keys reach them there |
 | Folder view | working, drill-in, Alt+Enter shows the selected row in full (path, kind, exact bytes, modified), every entry in the folder read from disk so nothing is hidden by the scan (the app's own `.platmap-bin` excepted, since it is the app's bookkeeping and not yours), empty folders listed rather than dropped, every column carrying its own gap, Enter or a double click opens a file with its own program, Delete moves it to the bin after a confirming second press, F2 renames, click a column heading to sort by name, size, item count or modified time, `/` narrows the rows to the names that contain what you type, and Ctrl or Shift with a click picks several rows to move to the bin in one batch |
 | Copy, cut and paste | working: Ctrl+C holds the picked rows, Ctrl+X holds them to move, Ctrl+V puts them into the folder on screen; a name that is already there stops it instead of overwriting, a folder copies with everything inside it, and every copy and move goes into the same journal as a delete; Ctrl+Z takes back the last move, rename or copy, read out of that journal: a move goes back where it came from, and a copy is put in the bin so it can still be restored, because an undo never deletes anything; Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type, so a move does not need a walk to the destination first; with two panes open all three keys act on the side you clicked last, so Ctrl+C in one pane and Ctrl+V in the other copies across without reaching for F7, and a sentence about picked folders no longer claims they are 0 B |
 | Go to a path | working: Ctrl+L opens a one-line box with the current folder in it, Enter jumps there; a path outside the folder being read becomes the new folder, a path to a file opens its folder with that file selected, and a path that does not exist says so and changes nothing |
