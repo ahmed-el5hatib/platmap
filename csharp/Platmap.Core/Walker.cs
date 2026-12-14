@@ -193,6 +193,7 @@ public static class Walker
                 if ((attrs & FileAttributes.Directory) != 0)
                 {
                     if (opt.Skip.Contains(e.FullName)) continue;
+                    if (opt.SkipNames.Contains(e.Name)) continue;
                     rec.Subdirs.Add(e.FullName);
                 }
                 else

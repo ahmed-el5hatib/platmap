@@ -8,6 +8,13 @@ public sealed class ScanOptions
     /// <summary>Folders never descended into, compared by full path.</summary>
     public ISet<string> Skip { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Folder names never descended into, wherever they appear. The app's own bin is the
+    /// default: a file moved there is out of the person's folders, and it must not come back
+    /// in the map, the search index or the duplicate finder.
+    /// </summary>
+    public ISet<string> SkipNames { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Bin.DefaultFolderName };
+
     /// <summary>How many of a folder's largest files are kept as child nodes. Folders are always kept.</summary>
     public int TopFilesPerFolder { get; init; } = 12;
 

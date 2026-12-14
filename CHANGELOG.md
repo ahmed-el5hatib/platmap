@@ -8,6 +8,16 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- **The app's own bin folder is no longer one of your entries.** Deleting a file created
+  `.platmap-bin` inside that folder, and it then appeared as a row in the folder view and in the
+  second pane, was walked by the scan, and put the file you had just moved to the bin back into
+  search results at its bin path. The walk, the search index, the map, the duplicate finder, the
+  folder list and the second pane now all skip that folder by name wherever it appears. Cleanup
+  reads the bin directly and is unchanged, so Restore still works. Proven in the running app on
+  Linux: after `Moved big.bin to the bin`, the folder listed only `keep.bin`, searching `big`
+  answered "0 matches" over 1 indexed file, and Cleanup still showed "In the bin: 1 file,
+  195.3 KB" with /tmp/demo11/big.bin and its Restore button.
+
 - **Ctrl+C, Ctrl+X and Ctrl+V act on the pane you clicked last.** With two panes open every
   other key already followed the side that was clicked, but these three always read and wrote
   the list, so picking a row in the second pane and pressing Ctrl+C copied the list's rows

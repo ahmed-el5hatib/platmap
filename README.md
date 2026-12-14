@@ -14,7 +14,16 @@ executable. It has not been launched on Windows yet, and neither has the install
 [What has run where](docs/RELEASE-0.1.7.md).
 
 **Nothing here deletes a file.** Cleanup moves files into a bin inside the folder, every
-move is journalled before it happens, and Restore puts a file back where it came from.
+move is journalled before it happens, and Restore puts a file back where it came from. That bin
+is the app's own folder, `.platmap-bin`, so the folder list, the second pane, the map, the search
+index and the duplicate finder all leave it out: a file you moved to the bin does not come back
+in search, and it shows up only where it belongs, on the Cleanup screen.
+
+![A file moved to the bin does not come back in search](docs/screenshots/bin-not-in-search-light.png)
+
+*After "Moved big.bin to the bin", searching `big` answers "0 matches": the bin is the app's own
+folder, so the index, the list and the map leave it out, and Cleanup still lists the file with
+its Restore button.*
 
 ![Search over the whole drive](docs/screenshots/search-light.png)
 
@@ -30,7 +39,7 @@ move is journalled before it happens, and Restore puts a file back where it came
 | --- | --- |
 | Read-only scanner | working, 132,828 files in 0.4 s on a Linux tree, ~325,000 files/s |
 | Treemap layout | working, area equals bytes, checked numerically |
-| Folder view | working, drill-in, Alt+Enter shows the selected row in full (path, kind, exact bytes, modified), every entry in the folder read from disk so nothing is hidden by the scan, empty folders listed rather than dropped, every column carrying its own gap, Enter or a double click opens a file with its own program, Delete moves it to the bin after a confirming second press, F2 renames, click a column heading to sort by name, size, item count or modified time, `/` narrows the rows to the names that contain what you type, and Ctrl or Shift with a click picks several rows to move to the bin in one batch |
+| Folder view | working, drill-in, Alt+Enter shows the selected row in full (path, kind, exact bytes, modified), every entry in the folder read from disk so nothing is hidden by the scan (the app's own `.platmap-bin` excepted, since it is the app's bookkeeping and not yours), empty folders listed rather than dropped, every column carrying its own gap, Enter or a double click opens a file with its own program, Delete moves it to the bin after a confirming second press, F2 renames, click a column heading to sort by name, size, item count or modified time, `/` narrows the rows to the names that contain what you type, and Ctrl or Shift with a click picks several rows to move to the bin in one batch |
 | Copy, cut and paste | working: Ctrl+C holds the picked rows, Ctrl+X holds them to move, Ctrl+V puts them into the folder on screen; a name that is already there stops it instead of overwriting, a folder copies with everything inside it, and every copy and move goes into the same journal as a delete; Ctrl+Z puts back the last move or rename, read out of that journal; Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type, so a move does not need a walk to the destination first; with two panes open all three keys act on the side you clicked last, so Ctrl+C in one pane and Ctrl+V in the other copies across without reaching for F7, and a sentence about picked folders no longer claims they are 0 B |
 | Go to a path | working: Ctrl+L opens a one-line box with the current folder in it, Enter jumps there; a path outside the folder being read becomes the new folder, a path to a file opens its folder with that file selected, and a path that does not exist says so and changes nothing |
 | Rename and new folder | working: F2 renames the selected row or search result and leaves the extension out of the selection, Ctrl+Shift+N makes a folder in the folder you are in, both are written to the journal before anything is touched, and a refused name says which rule it broke (empty, a separator, a name Windows keeps for a device) |

@@ -106,6 +106,21 @@ public class WalkerTests : IDisposable
     }
 
     [Fact]
+    public void TheAppsOwnBinIsNeverWalked()
+    {
+        Make("keep.bin", 1000);
+        Make("sub/keep2.bin", 2000);
+        Make("sub/.platmap-bin/old.bin", 4000);
+        Make(".platmap-bin/old2.bin", 8000);
+
+        var scan = Walker.Scan(_root, new ScanOptions { Threads = 1, CollectFiles = true });
+
+        Assert.Equal(2, scan.FileCount);
+        Assert.Equal(3000, scan.Root.Bytes);
+        Assert.All(scan.Files, f => Assert.DoesNotContain(".platmap-bin", f.Path, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void AnEmptyFolderIsStillInTheList()
     {
         Directory.CreateDirectory(Path.Combine(_root, "empty"));
