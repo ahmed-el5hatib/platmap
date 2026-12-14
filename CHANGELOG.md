@@ -8,6 +8,13 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **Ctrl+L jumps the second pane to a folder you type.** The list has had a typed jump since
+  0.1.4; the second pane only had walking. A path to a file opens its folder, a path that is
+  not there is one sentence and the pane does not move, and the folder it lands on is
+  remembered like the pane itself. Proven in the running app on Linux: with the second pane
+  active, Ctrl+L, `/tmp/demo10`, Enter, and the line reads "Other pane: /tmp/demo10." with
+  that folder listed and `splitFolder` saved as `/tmp/demo10`.
+
 - **Enter opens a file from the map, and the arrows answer every press.** Enter on a file
   tile hands it to its own program, the way the list does; on a folder tile it still goes in.
   A selection change now redraws the canvas in place instead of rebuilding the whole view,
