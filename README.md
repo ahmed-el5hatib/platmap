@@ -95,6 +95,7 @@ under the map, and the third press of the right arrow ringed the third of them.*
 | Suggestion engine | working, read-only, rolls up to a few lines |
 | Journal and bin | built and tested |
 | Cleanup screen | working: plan, confirm, move to the bin, restore, a refusal that says why in words, and Empty the bin - the one thing here that deletes for good - which shows how many items and how much space and asks for a second press; it always shows the bin for the folder the app was opened on, so a file deleted in a subfolder is there with its Restore button, and the card names that bin folder; each file in the bin carries Show folder beside Restore, which opens the folder it came from without putting anything back, and says so in words when that folder is gone |
+| Doctor | working: a copy of the app that says what it needs on a machine without opening a window - the runtime it is running on, whether it can write its own folder, settings and log, which disks it can see, and what it read when it scanned the folder the app would open - then says in words what is wrong, if anything is, and names the file it wrote; run it with `--doctor` or with `platmap-doctor.cmd`, which ships beside `platmap.exe`; run on Linux, not yet on Windows |
 | Dark theme | not in the app yet; the dark screenshots below are the prototype |
 | Explorer integration, clipboard watching | not built, not planned for this version |
 
@@ -282,6 +283,34 @@ Dark is the option, light is the default:
 One formatter for the whole app: binary steps, 1 MB = 1,024 × 1,024 bytes, the same
 arithmetic Windows Explorer uses, one decimal place. It is stated in the app's status
 bar and pinned by a test.
+
+## When it will not start
+
+A copy of the app can say what it sees on a machine without opening a window:
+
+```
+platmap.exe --doctor
+```
+
+or run `platmap-doctor.cmd`, which sits beside `platmap.exe` and does the same thing with the
+report printed in the window it leaves open. It names the runtime it is running on, whether it can
+write its own folder, its settings and its log, the disks it can see, and what it read when it
+scanned the folder the app would open. Then it says in words what is wrong, if anything is, and
+names the file it wrote: `platmap-doctor.txt`, next to the app. If the window never appears on a
+machine, that file and the app's log are what to send.
+
+The doctor runs inside the app, so it needs a runtime to start. The self-contained downloads carry
+one; if a copy does not, `platmap-doctor.cmd` says so before it tries, in words, and names the
+download that does.
+
+If the app stops before the window appears, it writes `platmap-crash-<date>.txt` beside itself
+first: the exception, where it happened, and the same machine facts the doctor prints.
+
+![The doctor's report](docs/screenshots/doctor-report.png)
+
+*Run on Linux against /tmp/demo17: the runtime it found, the three things it can write, the two
+disks, one file read in two folders, "nothing: this build has everything it needs to start", and
+the path of the file those words went into.*
 
 ## Build and run
 
