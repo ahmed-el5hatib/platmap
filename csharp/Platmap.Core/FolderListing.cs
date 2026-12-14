@@ -22,6 +22,9 @@ public static class FolderListing
             foreach (var info in dir.EnumerateFileSystemInfos())
             {
                 bool isFile = info is FileInfo;
+                // The app's own bin is not one of the person's entries. Its contents are still
+                // listed when it is the folder being read, so nothing is actually hidden.
+                if (!isFile && Bin.IsOwnFolderName(info.Name)) continue;
                 var node = new Node
                 {
                     Name = info.Name,

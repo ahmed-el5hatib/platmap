@@ -15,7 +15,7 @@ public sealed record BinEntry(
 public sealed class BinOptions
 {
     /// <summary>Folder created inside the scanned root. Must be on the same volume, because the move is a rename.</summary>
-    public string BinFolderName { get; init; } = ".platmap-bin";
+    public string BinFolderName { get; init; } = Bin.DefaultFolderName;
 
     /// <summary>Paths the bin is allowed to move things out of. Empty means the root it was created with.</summary>
     public IReadOnlyList<string> AllowedRoots { get; init; } = Array.Empty<string>();
@@ -27,6 +27,18 @@ public sealed class BinOptions
 /// </summary>
 public sealed class Bin
 {
+    /// <summary>
+    /// The folder the app keeps its bin in. It is the app's own bookkeeping, so the walk, the
+    /// search index, the folder list and the second pane all leave it out: a file moved to the
+    /// bin must not turn up again in search, and the folder must not look like one of the
+    /// person's own. Cleanup reads it directly.
+    /// </summary>
+    public const string DefaultFolderName = ".platmap-bin";
+
+    /// <summary>True when this name is the app's own bin folder.</summary>
+    public static bool IsOwnFolderName(string? name) =>
+        !string.IsNullOrEmpty(name) && string.Equals(name, DefaultFolderName, StringComparison.OrdinalIgnoreCase);
+
     private static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,

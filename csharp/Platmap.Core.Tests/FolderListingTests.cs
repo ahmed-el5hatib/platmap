@@ -47,6 +47,23 @@ public class FolderListingTests : IDisposable
     }
 
     [Fact]
+    public void TheAppsOwnBinIsNotOneOfTheRows()
+    {
+        Make("keep.txt", 10);
+        Make(".platmap-bin/2026-12-14/old.txt", 20);
+
+        var listing = FolderListing.Read(_root);
+
+        Assert.True(listing.Ok);
+        Assert.Equal("keep.txt", listing.Entries.Single().Name);
+
+        // Reading the bin itself still lists what is in it, so nothing is really hidden.
+        var inside = FolderListing.Read(Path.Combine(_root, ".platmap-bin"));
+        Assert.True(inside.Ok);
+        Assert.Equal("2026-12-14", inside.Entries.Single().Name);
+    }
+
+    [Fact]
     public void AFilesSizeAndTimeComeFromTheDisk()
     {
         Make("note.txt", 4321);
