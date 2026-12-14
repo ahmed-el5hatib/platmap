@@ -77,3 +77,14 @@ it happens, and Restore puts a file back where it came from. Undo is the same jo
 backwards, and taking back a copy puts the copy in the bin rather than removing it. Emptying
 the bin is the one deliberate exception: it names what it will delete, asks for a second
 press, and writes a purge line to the same journal for every item it removes.
+
+## Where these files live, and why
+
+The installer and the folder zip are linked from the release page and kept in the repository
+at `dist/v0.1.8` on the `release-assets-0.1.8` branch, because they are 31 MB and 42 MB and the
+release attach path used while building them stops at 25 MB.
+
+That branch is temporary. It exists only for that reason: a note for whoever reads this later,
+including a future me. Delete it once the files are attached to the release properly, which is
+one upload from Ahmed's own machine, or once a larger attach path exists. Deleting the branch
+leaves main untouched; nothing else references it except the links in this release's notes.
