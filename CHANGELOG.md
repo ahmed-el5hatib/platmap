@@ -8,6 +8,17 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **A doctor for the first run on a machine nobody has tried.** `platmap.exe --doctor`, or
+  `platmap-doctor.cmd` beside it, checks what the app needs and writes what it found to
+  `platmap-doctor.txt` next to the app: the runtime it is running on and whether it is
+  self-contained, whether it can write its own folder, its settings and its log, which disks it can
+  see, what it read when it scanned the folder the app would open, and a plain sentence for
+  anything that is wrong. It exits with 1 when something is wrong, so a script can tell. A crash
+  before the window appears now writes `platmap-crash-<date>.txt` with the exception and the same
+  machine facts, and a build that no release stamped reports its version as `0.0.0-dev` instead of
+  claiming a number. Run on Linux: report written, exit code 1 for a folder that is not there and
+  for a state folder it cannot write; not yet run on Windows.
+
 - **Show folder, from the bin.** Every file listed on Cleanup now has a Show folder button next
   to Restore: it opens the folder that file came from, so you can see what is left next to it
   before deciding whether to put it back. Nothing is restored and the file stays in the bin. The

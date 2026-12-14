@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- A build that no release stamped says so, rather than claiming a number it does not have. -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
+  </PropertyGroup>
+</Project>
