@@ -1820,11 +1820,20 @@ public sealed class MainWindow : Window
         if (w < 10 || h < 10) return;
 
         var kids = _node.Children.Where(c => c.Bytes > 0).ToList();
-        if (kids.Count == 0) return;
+        var empties = _node.Children.Where(c => c.Bytes == 0).ToList();
+        if (kids.Count == 0 && empties.Count == 0) return;
         _mapOrder.Clear();
         _mapOrder.AddRange(kids);
+        _mapOrder.AddRange(empties);
         if (_mapSelected >= _mapOrder.Count) _mapSelected = _mapOrder.Count - 1;
-        var tiles = Treemap.Squarify(kids.Select(k => (double)k.Bytes).ToList(), new Platmap.Core.Rect(6, 6, w - 12, h - 12));
+        // An empty folder, or a zero-byte file, has no bytes, so on a map where area is bytes it
+        // can have no area. It gets a small marker in a strip under the map instead, and the
+        // arrows and Enter reach it exactly like a tile.
+        double stripH = empties.Count > 0 ? 34 : 0;
+        double mapHeight = Math.Max(40, h - 12 - stripH);
+        var tiles = kids.Count > 0
+            ? Treemap.Squarify(kids.Select(k => (double)k.Bytes).ToList(), new Platmap.Core.Rect(6, 6, w - 12, mapHeight))
+            : Array.Empty<Tile>();
         double total = kids.Sum(k => (double)k.Bytes);
 
         foreach (var tile in tiles)
@@ -1875,6 +1884,51 @@ public sealed class MainWindow : Window
                 }
             };
             canvas.Children.Add(box);
+        }
+
+        // The markers for what has no bytes. Sized to fit the width so every empty folder in the
+        // folder is on the map, not only the first few.
+        if (empties.Count > 0)
+        {
+            double size = Math.Clamp((w - 12) / empties.Count - 4, 6, 22);
+            double step = size + 4;
+            double x = 6;
+            double y = 6 + mapHeight + 6;
+            for (int i = 0; i < empties.Count; i++)
+            {
+                var node = empties[i];
+                int order = kids.Count + i;
+                bool selected = order == _mapSelected;
+                var box = new Border
+                {
+                    Background = MapBg,
+                    BorderBrush = selected ? Accent : Solid("#c3ceda"),
+                    BorderThickness = new Thickness(selected ? 3 : 1),
+                    CornerRadius = new CornerRadius(4),
+                    Width = size,
+                    Height = size,
+                };
+                ToolTip.SetTip(box, node.Name + " · empty");
+                AutomationProperties.SetName(box, $"{node.Name}, empty, 0 bytes");
+                AutomationProperties.SetHelpText(box, node.IsFile ? "File. Press Enter to open it." : "Empty folder. Press Enter to open it.");
+                Canvas.SetLeft(box, x);
+                Canvas.SetTop(box, y);
+                int at = order;
+                box.PointerPressed += (_, e) =>
+                {
+                    if (e.ClickCount >= 2)
+                    {
+                        if (!node.IsFile) { _up.Push(_node!); _node = node; _mapSelected = -1; ShowMap(); }
+                    }
+                    else if (_mapSelected != at)
+                    {
+                        _mapSelected = at;
+                        ShowMap();
+                    }
+                };
+                canvas.Children.Add(box);
+                x += step;
+            }
         }
     }
 
