@@ -8,6 +8,12 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **Ctrl+Shift+N makes a folder in the second pane.** Same `Edits.NewFolder` and the same
+  journal as the list, made in the folder the pane is showing, and the pane lists it straight
+  away. Proven in the running app on Linux: with the second pane on /tmp/demo9, Ctrl+Shift+N,
+  the name typed and Enter left `inbox2` in the folder and the log reads
+  `Made the folder inbox2.`
+
 - **F2 renames in the second pane.** The pane's keys act on its own cursor row, so a rename
   there is the same `Edits.Rename` through the same journal as a rename in the list, and a
   refusal is the same sentence. Proven in the running app on Linux: with the second pane on

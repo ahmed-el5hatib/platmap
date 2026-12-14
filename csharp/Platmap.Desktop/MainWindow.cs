@@ -273,7 +273,8 @@ public sealed class MainWindow : Window
         }
         if (e.Key == Key.N && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
-            NewFolderHere();
+            if (_view == "folder" && _split && _sideActive) NewFolderInSide();
+            else NewFolderHere();
             e.Handled = true;
             return;
         }
@@ -2511,6 +2512,29 @@ public sealed class MainWindow : Window
         }
         TransferTo(picked, dest, copy);
         _side.Reload();
+    }
+
+    /// <summary>Ctrl+Shift+N on the other pane: make a folder in the folder it is showing.</summary>
+    private void NewFolderInSide()
+    {
+        if (_side is null) { NewFolderHere(); return; }
+        var parent = _side.Folder;
+        Ask("New folder in " + Short(parent), "New folder", name =>
+        {
+            if (!TryBin(out var bin)) return;
+            var result = new Edits(bin!.Journal).NewFolder(parent, name);
+            Say(result.Sentence);
+            if (result.Ok)
+            {
+                Program.Log.Info(result.Sentence);
+                _side.Reload();
+                RefreshAfterChange();
+            }
+            else
+            {
+                Program.Log.Warn("new folder refused: " + result.Sentence);
+            }
+        });
     }
 
     /// <summary>F2 on the other pane: rename the row its cursor is on, through the same journal.</summary>
