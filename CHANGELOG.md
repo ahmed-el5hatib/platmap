@@ -6,6 +6,16 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Shift with a click picks a range in the second pane.** It used to toggle one row, exactly
+  like Ctrl, so picking a folder's worth of files in the pane meant thirty clicks or the arrow
+  keys. Shift now picks everything from the row the cursor was on to the row clicked, the same
+  answer the list gives, and the two share one piece of code so they cannot drift apart. Proven
+  in the running app on Linux: clicked one row, then Shift-clicked the fourth, and the pane's
+  title read "6 items · 11.7 KB · 4 picked" with those four rows highlighted. Three new tests
+  cover the range; 188 tests pass.
+
 ### Added
 
 - **Ctrl+Z takes back a copy.** The undo only walked moves and renames, so a copy could not be
