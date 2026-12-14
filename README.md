@@ -32,6 +32,12 @@ again and the original was never touched.*
 folder, so the index, the list and the map leave it out, and Cleanup still lists the file with
 its Restore button.*
 
+![Picking several search results](docs/screenshots/search-pick-several-light.png)
+
+*Ctrl+A in the results: five matches picked, the line says "5 picked · 146.5 KB · Delete moves them
+all to the bin in one press pair", and two presses of Delete moved all five with the line "Moved 5
+items (146.5 KB) to the bin. Restore them from Cleanup. Nothing was deleted."*
+
 ![The whole row from a search result](docs/screenshots/search-details-light.png)
 
 *Alt+Enter on a search result: path, kind, the exact byte count and the modified time, above the
@@ -56,7 +62,7 @@ results, without opening the file. The same key does the same thing in the folde
 | Go to a path | working: Ctrl+L opens a one-line box with the current folder in it, Enter jumps there; a path outside the folder being read becomes the new folder, a path to a file opens its folder with that file selected, and a path that does not exist says so and changes nothing |
 | Rename and new folder | working: F2 renames the selected row or search result and leaves the extension out of the selection, Ctrl+Shift+N makes a folder in the folder you are in, both are written to the journal before anything is touched, and a refused name says which rule it broke (empty, a separator, a name Windows keeps for a device) |
 | Duplicate finder | working, 1,327 groups and 674.5 MB found on /usr |
-| Search | working in the window: 132,828 files indexed, a selective word answered in 3-8 ms (about 60 ms for a word that matches most of the drive), each row saying why it matched; Enter opens the file, Shift+Enter shows it in its folder, and Alt+Enter shows the whole row (path, kind, exact bytes, modified) without opening anything |
+| Search | working in the window: 132,828 files indexed, a selective word answered in 3-8 ms (about 60 ms for a word that matches most of the drive), each row saying why it matched; Enter opens the file, Shift+Enter shows it in its folder, Alt+Enter shows the whole row (path, kind, exact bytes, modified) without opening anything, Ctrl or Shift with a click picks several results (Ctrl+A picks them all) and Delete then moves the whole set to the bin in one press pair, and the results are asked again from the fresh index after anything changes, so a file you just removed does not linger in the list |
 | Saved index and map | working: the walk and the index are written to disk and loaded on the next start, so the map is drawn and search answers before the disk has been read again |
 | Keyboard | working across search, the map and the folder view, the map answers the arrows, Enter and Delete the same way the list does (Enter goes into a folder tile or opens a file tile with its own program, Delete asks and then moves the tile to the bin inside the folder): arrows move a selection, Shift with the arrows extends it, Ctrl+A picks every row, Esc drops back to one, Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste on the side you clicked last, Enter goes in, Backspace comes out, Ctrl+F jumps to search, F2 renames, Ctrl+Shift+N makes a folder, Ctrl+L jumps to a typed path, Alt+Left and Alt+Right walk back and forward through the folders you opened, S changes the sort column and Shift+S turns it around, F keeps folders above files and remembers it, F5 reads the folder again, Home and End jump to the ends and PageUp and PageDown move a screen at a time, `/` filters the folder by name and Esc clears it |
 | Two panes | working: a second folder beside the list, with its own rows and its own sort; click a side to make it the one the keys act on, Tab switches, F6 moves the picked rows to the other side and F7 copies them there, dragging a row onto a folder row in either pane moves it, both ways, the second pane has its own filter box for long folders, F2 renames the row its cursor is on, Ctrl+Shift+N makes a folder in it, Ctrl+L jumps that pane to a folder you type (remembered between runs, like the pane itself), a click anywhere in the pane, not only on a row, gives it the keys, Shift with a click picks the whole range from the row the cursor was on, Ctrl with a click picks one at a time, and the second folder is remembered between runs |
