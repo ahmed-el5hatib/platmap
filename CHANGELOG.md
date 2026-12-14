@@ -6,8 +6,25 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Ctrl+C, Ctrl+X and Ctrl+V act on the pane you clicked last.** With two panes open every
+  other key already followed the side that was clicked, but these three always read and wrote
+  the list, so picking a row in the second pane and pressing Ctrl+C copied the list's rows
+  instead. A click anywhere in the pane, not only on a row, now gives it the keys, and Ctrl+V
+  puts the held rows into the folder of the side that has them.
+- **A sentence about picked folders no longer says 0 B.** A folder listed in a folder view has
+  no size until something walks it, so the clipboard line and the copy-to-a-folder question now
+  leave the size out instead of claiming zero.
+
 ### Added
 
+- **Copy across the panes with the plain keys.** Proven in the running app on Linux: clicked
+  the second pane (it took the keys, blue border), pressed Down twice to pick `notes.txt`,
+  Ctrl+C, then Tab and Ctrl+V. The line read "Copied 1 item (48.8 KB) into src." and the log
+  line reads `copy: 1 of 1 items into /tmp/demo9/src, 50000 bytes`. The other way round, a row
+  picked in the list and pasted with the pane holding the keys logged
+  `copy: 1 of 1 items into /tmp/demo10, 406 bytes`.
 - **Ctrl+L jumps the second pane to a folder you type.** The list has had a typed jump since
   0.1.4; the second pane only had walking. A path to a file opens its folder, a path that is
   not there is one sentence and the pane does not move, and the folder it lands on is
