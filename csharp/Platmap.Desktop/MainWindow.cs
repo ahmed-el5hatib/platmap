@@ -48,6 +48,9 @@ public sealed class MainWindow : Window
     private readonly List<string> _trail = new();
     private int _trailAt = -1;
     private readonly List<Node> _mapOrder = new();
+
+    /// <summary>The canvas the map is drawn on, kept so a selection can redraw it in place.</summary>
+    private Canvas? _mapCanvas;
     private int _mapSelected = -1;
     private readonly List<Node> _folderOrder = new();
     private int _folderSelected = -1;
@@ -284,6 +287,9 @@ public sealed class MainWindow : Window
 
     private void MapKey(KeyEventArgs e)
     {
+        // A selection change only redraws the canvas. Rebuilding the whole view on every
+        // arrow key threw away the key that came next, which made the arrows drop presses and
+        // left Enter with nothing selected to act on.
         switch (e.Key)
         {
             case Key.F2:
@@ -292,21 +298,31 @@ public sealed class MainWindow : Window
                 break;
             case Key.Left:
             case Key.Up:
-                if (_mapOrder.Count > 0) { _mapSelected = Math.Max(0, _mapSelected <= 0 ? 0 : _mapSelected - 1); ShowMap(); }
+                if (_mapOrder.Count > 0) { _mapSelected = Math.Max(0, _mapSelected <= 0 ? 0 : _mapSelected - 1); RedrawMap(); }
                 e.Handled = true;
                 break;
             case Key.Right:
             case Key.Down:
-                if (_mapOrder.Count > 0) { _mapSelected = Math.Min(_mapOrder.Count - 1, _mapSelected + 1); ShowMap(); }
+                if (_mapOrder.Count > 0) { _mapSelected = Math.Min(_mapOrder.Count - 1, _mapSelected + 1); RedrawMap(); }
                 e.Handled = true;
                 break;
             case Key.Enter:
-                if (_mapSelected >= 0 && _mapSelected < _mapOrder.Count && !_mapOrder[_mapSelected].IsFile)
+                if (_mapSelected >= 0 && _mapSelected < _mapOrder.Count)
                 {
-                    _up.Push(_node!);
-                    _node = _mapOrder[_mapSelected];
-                    _mapSelected = -1;
-                    ShowMap();
+                    var chosen = _mapOrder[_mapSelected];
+                    if (!chosen.IsFile)
+                    {
+                        _up.Push(_node!);
+                        _node = chosen;
+                        _mapSelected = -1;
+                        ShowMap();
+                    }
+                    else
+                    {
+                        var problem = OpenPath(chosen.Path);
+                        _status.Text = problem.Length == 0 ? "Opened " + chosen.Name : problem;
+                        _statusSticky = DateTime.MinValue;
+                    }
                 }
                 e.Handled = true;
                 break;
@@ -1503,6 +1519,13 @@ public sealed class MainWindow : Window
 
     // ---------- map ----------
 
+    /// <summary>Redraw the map in place, for a change that does not alter the folder shown.</summary>
+    private void RedrawMap()
+    {
+        if (_mapCanvas is { } canvas) DrawMap(canvas);
+        else ShowMap();
+    }
+
     private void ShowMap()
     {
         if (_scan is null || _node is null) { Placeholder("Reading the disk…"); return; }
@@ -1511,6 +1534,7 @@ public sealed class MainWindow : Window
         _meta.Text = $"{_node.Path} · {Units.Human(_node.Bytes)} · {_node.Children.Count} items";
 
         var canvas = new Canvas { Background = MapBg, ClipToBounds = true };
+        _mapCanvas = canvas;
         AutomationProperties.SetName(canvas, $"Storage map of {_node.Path}, {Units.Human(_node.Bytes)} in {_node.Children.Count} items");
         var host = new Border { BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = canvas };
         host.SizeChanged += (_, _) => DrawMap(canvas);
