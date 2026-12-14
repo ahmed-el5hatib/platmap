@@ -4,7 +4,7 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.8] - 2026-12-14
 
 ### Added
 
@@ -26,33 +26,6 @@ All notable changes to this project are recorded here. The format follows
   press pair"), pressed Delete twice, and the log reads `batch to the bin: 5 of 5 items, 150000
   bytes` with the folder left holding only other.bin.
 
-### Fixed
-
-- **Search results no longer keep showing files that have gone.** The results are answered from
-  the index, and the index is rebuilt in the background after any change; the re-run happened
-  before the fresh index was in place, so a file deleted from a result row stayed listed until the
-  next search was typed. The results are now asked again once the fresh index exists: after the
-  batch delete above the line reads "0 matches in 0.1 ms · 1 files indexed".
-
-- **Alt+Enter shows the whole row from a search result.** The folder view has had this card since
-  early on; the search results answered Enter and Shift+Enter and nothing else, so seeing a hit's
-  exact path and byte count meant opening the file or showing it in its folder first. Proven in
-  the running app on Linux: searched "invoice" in /tmp/demo14, pressed Alt+Enter, and the card
-  showed Path /tmp/demo14/invoice-march.bin, Kind BIN file, Size 123,456 bytes (120.6 KB) and the
-  modified time, above the results, with nothing opened.
-
-### Fixed
-
-- **Shift with a click picks a range in the second pane.** It used to toggle one row, exactly
-  like Ctrl, so picking a folder's worth of files in the pane meant thirty clicks or the arrow
-  keys. Shift now picks everything from the row the cursor was on to the row clicked, the same
-  answer the list gives, and the two share one piece of code so they cannot drift apart. Proven
-  in the running app on Linux: clicked one row, then Shift-clicked the fourth, and the pane's
-  title read "6 items · 11.7 KB · 4 picked" with those four rows highlighted. Three new tests
-  cover the range; 188 tests pass.
-
-### Added
-
 - **Ctrl+Z takes back a copy.** The undo only walked moves and renames, so a copy could not be
   taken back at all. It now looks at the newest change the journal holds, and a copy is taken
   back by moving the copy into the bin: the original is untouched, and what goes to the bin can
@@ -63,41 +36,13 @@ All notable changes to this project are recorded here. The format follows
   the original a.txt was still in place, and Cleanup listed /tmp/demo12/dest/a.txt with its
   Restore button. Three new tests cover it; 185 tests pass.
 
-### Fixed
-
-- **Cleanup shows the bin that the deletes actually went to.** Deleting and copying both put
-  files in the bin at the folder the app was opened on, but Cleanup read the bin for the folder
-  on screen, so standing in a subfolder showed "The bin is empty" while the file sat in the
-  root's bin. Cleanup now reads the tree's bin from any folder and the card names the folder it
-  is in ("The bin is /tmp/demo12/.platmap-bin").
-
-- **The app's own bin folder is no longer one of your entries.** Deleting a file created
-  `.platmap-bin` inside that folder, and it then appeared as a row in the folder view and in the
-  second pane, was walked by the scan, and put the file you had just moved to the bin back into
-  search results at its bin path. The walk, the search index, the map, the duplicate finder, the
-  folder list and the second pane now all skip that folder by name wherever it appears. Cleanup
-  reads the bin directly and is unchanged, so Restore still works. Proven in the running app on
-  Linux: after `Moved big.bin to the bin`, the folder listed only `keep.bin`, searching `big`
-  answered "0 matches" over 1 indexed file, and Cleanup still showed "In the bin: 1 file,
-  195.3 KB" with /tmp/demo11/big.bin and its Restore button.
-
-- **Ctrl+C, Ctrl+X and Ctrl+V act on the pane you clicked last.** With two panes open every
-  other key already followed the side that was clicked, but these three always read and wrote
-  the list, so picking a row in the second pane and pressing Ctrl+C copied the list's rows
-  instead. A click anywhere in the pane, not only on a row, now gives it the keys, and Ctrl+V
-  puts the held rows into the folder of the side that has them.
-- **A sentence about picked folders no longer says 0 B.** A folder listed in a folder view has
-  no size until something walks it, so the clipboard line and the copy-to-a-folder question now
-  leave the size out instead of claiming zero.
-
-### Added
-
 - **Copy across the panes with the plain keys.** Proven in the running app on Linux: clicked
   the second pane (it took the keys, blue border), pressed Down twice to pick `notes.txt`,
   Ctrl+C, then Tab and Ctrl+V. The line read "Copied 1 item (48.8 KB) into src." and the log
   line reads `copy: 1 of 1 items into /tmp/demo9/src, 50000 bytes`. The other way round, a row
   picked in the list and pasted with the pane holding the keys logged
   `copy: 1 of 1 items into /tmp/demo10, 406 bytes`.
+
 - **Ctrl+L jumps the second pane to a folder you type.** The list has had a typed jump since
   0.1.4; the second pane only had walking. A path to a file opens its folder, a path that is
   not there is one sentence and the pane does not move, and the folder it lands on is
@@ -135,17 +80,6 @@ All notable changes to this project are recorded here. The format follows
   /tmp/demo9, F2 on `park`, the name typed and Enter, the row came back as `park3` and the
   log reads `Renamed park to park3.`
 
-### Fixed
-
-- **Two panes took the window down on the second redraw.** The pane that stays mounted
-  between redraws was added to a new panel without being taken out of the old one, so any
-  second render with two panes open threw "The control Grid already has a visual parent
-  Grid" and closed the app: an arrow key was enough. It is detached before it is re-added.
-  Proven in the running app on Linux: with two panes open from the start, five arrow keys, a
-  Tab, two more arrows, F5 and another Tab left both panes drawn and the window alive.
-
-### Added
-
 - **A filter box in the second pane.** A long folder in the other pane is unusable without
   one: type in the box under its path and only the names that match stay, with the line
   reading "1 items · 1 of 2 match", and Esc clears it. The pane is now built once and
@@ -181,6 +115,62 @@ All notable changes to this project are recorded here. The format follows
   Linux: with the second pane on /tmp/demo9, F6 on `sub` moved it across and the log reads
   `move: 1 of 1 items into /tmp/demo9, 90000 bytes`. Two new tests: the pane and its folder
   survive a save and a load, and the pane is off until it is asked for. 180 tests pass.
+
+### Fixed
+
+- **Search results no longer keep showing files that have gone.** The results are answered from
+  the index, and the index is rebuilt in the background after any change; the re-run happened
+  before the fresh index was in place, so a file deleted from a result row stayed listed until the
+  next search was typed. The results are now asked again once the fresh index exists: after the
+  batch delete above the line reads "0 matches in 0.1 ms · 1 files indexed".
+
+- **Alt+Enter shows the whole row from a search result.** The folder view has had this card since
+  early on; the search results answered Enter and Shift+Enter and nothing else, so seeing a hit's
+  exact path and byte count meant opening the file or showing it in its folder first. Proven in
+  the running app on Linux: searched "invoice" in /tmp/demo14, pressed Alt+Enter, and the card
+  showed Path /tmp/demo14/invoice-march.bin, Kind BIN file, Size 123,456 bytes (120.6 KB) and the
+  modified time, above the results, with nothing opened.
+
+- **Shift with a click picks a range in the second pane.** It used to toggle one row, exactly
+  like Ctrl, so picking a folder's worth of files in the pane meant thirty clicks or the arrow
+  keys. Shift now picks everything from the row the cursor was on to the row clicked, the same
+  answer the list gives, and the two share one piece of code so they cannot drift apart. Proven
+  in the running app on Linux: clicked one row, then Shift-clicked the fourth, and the pane's
+  title read "6 items · 11.7 KB · 4 picked" with those four rows highlighted. Three new tests
+  cover the range; 188 tests pass.
+
+- **Cleanup shows the bin that the deletes actually went to.** Deleting and copying both put
+  files in the bin at the folder the app was opened on, but Cleanup read the bin for the folder
+  on screen, so standing in a subfolder showed "The bin is empty" while the file sat in the
+  root's bin. Cleanup now reads the tree's bin from any folder and the card names the folder it
+  is in ("The bin is /tmp/demo12/.platmap-bin").
+
+- **The app's own bin folder is no longer one of your entries.** Deleting a file created
+  `.platmap-bin` inside that folder, and it then appeared as a row in the folder view and in the
+  second pane, was walked by the scan, and put the file you had just moved to the bin back into
+  search results at its bin path. The walk, the search index, the map, the duplicate finder, the
+  folder list and the second pane now all skip that folder by name wherever it appears. Cleanup
+  reads the bin directly and is unchanged, so Restore still works. Proven in the running app on
+  Linux: after `Moved big.bin to the bin`, the folder listed only `keep.bin`, searching `big`
+  answered "0 matches" over 1 indexed file, and Cleanup still showed "In the bin: 1 file,
+  195.3 KB" with /tmp/demo11/big.bin and its Restore button.
+
+- **Ctrl+C, Ctrl+X and Ctrl+V act on the pane you clicked last.** With two panes open every
+  other key already followed the side that was clicked, but these three always read and wrote
+  the list, so picking a row in the second pane and pressing Ctrl+C copied the list's rows
+  instead. A click anywhere in the pane, not only on a row, now gives it the keys, and Ctrl+V
+  puts the held rows into the folder of the side that has them.
+
+- **A sentence about picked folders no longer says 0 B.** A folder listed in a folder view has
+  no size until something walks it, so the clipboard line and the copy-to-a-folder question now
+  leave the size out instead of claiming zero.
+
+- **Two panes took the window down on the second redraw.** The pane that stays mounted
+  between redraws was added to a new panel without being taken out of the old one, so any
+  second render with two panes open threw "The control Grid already has a visual parent
+  Grid" and closed the app: an arrow key was enough. It is detached before it is re-added.
+  Proven in the running app on Linux: with two panes open from the start, five arrow keys, a
+  Tab, two more arrows, F5 and another Tab left both panes drawn and the window alive.
 
 ## [0.1.7] - 2026-12-14
 
