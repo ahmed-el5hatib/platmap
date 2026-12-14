@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Show folder, from the bin.** Every file listed on Cleanup now has a Show folder button next
+  to Restore: it opens the folder that file came from, so you can see what is left next to it
+  before deciding whether to put it back. Nothing is restored and the file stays in the bin. The
+  line reads "Went to /tmp/demo17/keep." and the log records "cleanup: show folder for
+  /tmp/demo17/keep/gone.bin". If that folder is gone, the button says so in words instead of
+  failing. Clicked for real in the running app on Linux, with gone.bin sitting in the bin of
+  /tmp/demo17; not yet run on Windows.
+
 ## [0.1.8] - 2026-12-14
 
 ### Changed
