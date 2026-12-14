@@ -793,7 +793,7 @@ public sealed class MainWindow : Window
 
         var hint = new TextBlock
         {
-            Text = "Ctrl+F jumps here · Up and Down move · Enter opens the file · Shift+Enter shows it in its folder · F2 renames it · Delete moves it to the bin · Esc clears",
+            Text = "Ctrl+F jumps here · Up and Down move · Enter opens the file · Shift+Enter shows it in its folder · Alt+Enter shows the row · F2 renames it · Delete moves it to the bin · Esc clears",
             FontSize = 11.5,
             Foreground = Dim2,
             Margin = new Thickness(2, 8, 0, 8),
@@ -836,6 +836,15 @@ public sealed class MainWindow : Window
                 break;
             case Key.Enter:
             {
+                // Alt+Enter is the same question it answers in the folder view: what is on this
+                // row, in full, without opening the file.
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+                {
+                    _showDetails = !_showDetails;
+                    RenderHits();
+                    e.Handled = true;
+                    break;
+                }
                 var hit = _selected >= 0 && _selected < _hits.Count ? _hits[_selected] : _hits.FirstOrDefault();
                 if (hit is not null)
                 {
@@ -906,6 +915,8 @@ public sealed class MainWindow : Window
     private void RenderHits()
     {
         _resultRows.Children.Clear();
+        if (_showDetails && _selected >= 0 && _selected < _hits.Count)
+            _resultRows.Children.Add(DetailsCard(AsNode(_hits[_selected])));
         _resultRows.Children.Add(HeaderRow(new[] { "Name", "Size", "Folder", "Why it matched" }));
         if (_hits.Count == 0)
         {
@@ -2105,6 +2116,16 @@ public sealed class MainWindow : Window
     /// What the selected row actually is, for the times a column is not enough: the whole
     /// path, the exact byte count, when it changed, and how much is inside a folder.
     /// </summary>
+    /// <summary>A search hit as the row the details card knows how to describe.</summary>
+    private static Node AsNode(SearchHit hit) => new()
+    {
+        Name = Path.GetFileName(hit.Path),
+        Path = hit.Path,
+        IsFile = true,
+        Bytes = hit.Bytes,
+        Modified = hit.Modified,
+    };
+
     private Control DetailsCard(Node c)
     {
         var facts = new List<(string Label, string Value)>
