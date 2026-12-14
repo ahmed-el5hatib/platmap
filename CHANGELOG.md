@@ -6,7 +6,25 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Ctrl+Z takes back a copy.** The undo only walked moves and renames, so a copy could not be
+  taken back at all. It now looks at the newest change the journal holds, and a copy is taken
+  back by moving the copy into the bin: the original is untouched, and what goes to the bin can
+  be restored from Cleanup, so an undo still never deletes. A copy that is no longer where it was
+  left is one sentence and nothing moves. Proven in the running app on Linux: copied a.txt into
+  /tmp/demo12/dest, pressed Ctrl+Z, the line read "Took the copy back: a.txt is in the bin.
+  Restore it from Cleanup. Nothing was deleted.", the log reads the same, dest was empty again,
+  the original a.txt was still in place, and Cleanup listed /tmp/demo12/dest/a.txt with its
+  Restore button. Three new tests cover it; 185 tests pass.
+
 ### Fixed
+
+- **Cleanup shows the bin that the deletes actually went to.** Deleting and copying both put
+  files in the bin at the folder the app was opened on, but Cleanup read the bin for the folder
+  on screen, so standing in a subfolder showed "The bin is empty" while the file sat in the
+  root's bin. Cleanup now reads the tree's bin from any folder and the card names the folder it
+  is in ("The bin is /tmp/demo12/.platmap-bin").
 
 - **The app's own bin folder is no longer one of your entries.** Deleting a file created
   `.platmap-bin` inside that folder, and it then appeared as a row in the folder view and in the
