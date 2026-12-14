@@ -97,7 +97,8 @@ things.*
 ![Opening a file from the map](docs/screenshots/map-open-light.png)
 
 *Enter on a file tile opens it with its own program: the line reads "Opened a.bin" and the
-tile stays selected. The arrows move one tile per press again, which they did not before.*
+tile stays selected. Moving the selection redraws the tiles in place rather than rebuilding
+the view.*
 
 ![Delete on the map](docs/screenshots/map-delete-light.png)
 
