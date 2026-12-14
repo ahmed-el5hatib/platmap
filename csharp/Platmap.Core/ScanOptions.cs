@@ -1,5 +1,8 @@
 namespace Platmap.Core;
 
+/// <summary>How far the walk has got: files, folders, and the folder it is reading now.</summary>
+public sealed record ScanProgress(long Files, long Folders, string Folder);
+
 public sealed class ScanOptions
 {
     /// <summary>Workers used to walk the tree. 1 makes the walk single threaded and deterministic in time only.</summary>
@@ -26,4 +29,13 @@ public sealed class ScanOptions
 
     /// <summary>True when a folder could not be read; the walk continues.</summary>
     public Action<string>? OnDenied { get; init; }
+
+    /// <summary>
+    /// What the walk has found so far, at most a few times a second. It is the only way a
+    /// person can tell a slow read from a frozen window.
+    /// </summary>
+    public Action<ScanProgress>? OnProgress { get; init; }
+
+    /// <summary>Cancelling stops the walk early; the result keeps what it had read by then.</summary>
+    public CancellationToken Cancel { get; init; }
 }

@@ -148,4 +148,38 @@ public class WalkerTests : IDisposable
         Assert.Equal(1, outer.ItemCount);
         Assert.Contains(outer.Children, c => c.Name == "inner");
     }
+
+    [Fact]
+    public void TheWalkSaysHowFarItHasGotAndEndsWithTheRealNumbers()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "platmap-progress-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(Path.Combine(root, "a"));
+        File.WriteAllText(Path.Combine(root, "one.txt"), "1");
+        File.WriteAllText(Path.Combine(root, "a", "two.txt"), "22");
+
+        var seen = new List<ScanProgress>();
+        var scan = Walker.Scan(root, new ScanOptions { OnProgress = p => { lock (seen) seen.Add(p); } });
+
+        Assert.NotEmpty(seen);
+        var last = seen[^1];
+        Assert.Equal(scan.FileCount, last.Files);
+        Assert.Equal(scan.Folders, last.Folders);
+        Assert.Equal(root, last.Folder);
+        Assert.False(scan.Stopped);
+    }
+
+    [Fact]
+    public void StoppingTheWalkKeepsWhatItHadReadAndSaysItStopped()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "platmap-stop-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(root);
+        for (int i = 0; i < 5; i++) File.WriteAllText(Path.Combine(root, "f" + i + ".txt"), "x");
+
+        var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        var scan = Walker.Scan(root, new ScanOptions { Cancel = cancel.Token });
+
+        Assert.True(scan.Stopped);
+        Assert.True(scan.FileCount <= 5);
+    }
 }

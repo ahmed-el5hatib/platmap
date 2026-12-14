@@ -147,6 +147,10 @@ public sealed class MainWindow : Window
         _status.Text = message;
         _statusSticky = DateTime.UtcNow.AddSeconds(10);
     }
+    private CancellationTokenSource? _scanCancel;
+    private TextBlock? _readingFiles;
+    private TextBlock? _readingWhere;
+    private Button? _stopReading;
     private DupesResult? _dupes;
     private CleanupPlan? _plan;
     private Node? _node;
@@ -163,7 +167,7 @@ public sealed class MainWindow : Window
         _root = Program.RootArg is { Length: > 0 } given
             ? Path.GetFullPath(given)
             : Program.Settings.StartFolder
-              ?? (OperatingSystem.IsWindows() ? (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:") + "\\" : "/");
+              ?? DefaultRoot();
         if (OperatingSystem.IsWindows() && _root.Length == 2 && _root[1] == ':') _root += "\\";
         if (Program.ViewArg is { Length: > 0 }) _view = Program.ViewArg;
         Title = "Platmap";
@@ -178,6 +182,23 @@ public sealed class MainWindow : Window
         AddHandler(KeyDownEvent, OnWindowKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         PointerMoved += OnWindowPointerMoved;
         PointerReleased += (_, _) => { _dragFrom = null; _dragPaths.Clear(); };
+    }
+
+    /// <summary>
+    /// Where the app opens when nobody says: the person's own folder, not the root of a drive.
+    /// A drive root is the slowest thing there is to read and the least useful thing to show
+    /// first, so a first run used to sit on a blank window for minutes.
+    /// </summary>
+    private static string DefaultRoot()
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (!string.IsNullOrWhiteSpace(profile) && Directory.Exists(profile)) return profile;
+        if (OperatingSystem.IsWindows())
+        {
+            var drive = (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:") + "\\";
+            if (Directory.Exists(drive)) return drive;
+        }
+        return "/";
     }
 
     internal static IBrush Solid(string hex) => new SolidColorBrush(Color.Parse(hex));
@@ -650,6 +671,12 @@ public sealed class MainWindow : Window
             ShowScanError("That folder does not exist", "Check the path, or pick another folder below.");
             return;
         }
+        _scanCancel?.Cancel();
+        _scanCancel = new CancellationTokenSource();
+        var cancel = _scanCancel;
+        // The panel comes first, before any reading: a window that says nothing while it walks a
+        // whole drive cannot be told apart from one that has crashed.
+        if (_scan is null) ShowReading();
         var sw = Stopwatch.StartNew();
         Task.Run(() =>
         {
@@ -695,7 +722,13 @@ public sealed class MainWindow : Window
             ScanResult scan;
             try
             {
-                scan = Walker.Scan(_root, new ScanOptions { CollectFiles = true, Skip = skip });
+                scan = Walker.Scan(_root, new ScanOptions
+                {
+                    CollectFiles = true,
+                    Skip = skip,
+                    Cancel = cancel.Token,
+                    OnProgress = p => Dispatcher.UIThread.Post(() => ReadingProgress(p)),
+                });
             }
             catch (Exception ex)
             {
@@ -722,6 +755,11 @@ public sealed class MainWindow : Window
                               (scan.Denied.Count > 0 ? $"\n{scan.Denied.Count} folders unreadable" : "\nNo unreadable folders");
                 if (DateTime.UtcNow > _statusSticky)
                     _status.Text = $"Real scan of {_root}: every size here came from reading the disk just now";
+                if (scan.Stopped)
+                {
+                    Say($"Stopped reading {_root} after {scan.FileCount:N0} files. What was read so far is on screen.");
+                    Program.Log.Info($"scan of {_root} stopped by hand after {scan.FileCount} files, {scan.Root.Bytes} bytes, {scan.Seconds:0.00} s");
+                }
                 Program.Log.Info($"scan {_root}: {scan.FileCount} files, {scan.Root.Bytes} bytes, {scan.Seconds:0.00} s, {scan.Denied.Count} folders unreadable");
                 foreach (var denied in scan.Denied) Program.Log.Warn("could not read " + denied);
                 var scanned = scan;
@@ -3262,6 +3300,86 @@ public sealed class MainWindow : Window
         }
 
         _content.Children.Add(new ScrollViewer { Content = stack });
+    }
+
+    /// <summary>
+    /// What the window shows while the first walk runs: the folder being read, how much has been
+    /// found so far, where it is now, and two ways out (stop, or read somewhere smaller).
+    /// </summary>
+    private void ShowReading()
+    {
+        _content.Children.Clear();
+        _headline.Text = "Reading " + _root;
+        _meta.Text = "Nothing has been drawn yet: the walk reads every folder before the map means anything";
+        var stack = new StackPanel { Spacing = 10 };
+        stack.Children.Add(new TextBlock
+        {
+            Text = "Reading " + _root,
+            FontSize = 19,
+            FontWeight = FontWeight.Bold,
+            Foreground = TextBrush,
+        });
+        _readingFiles = new TextBlock { Text = "Starting the walk…", FontSize = 14, Foreground = TextBrush };
+        stack.Children.Add(_readingFiles);
+        _readingWhere = new TextBlock
+        {
+            Text = "The first read of a whole drive takes a minute or two. You can stop it and read a smaller folder instead.",
+            FontSize = 12,
+            Foreground = Dim2,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 900,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        stack.Children.Add(_readingWhere);
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        _stopReading = new Button
+        {
+            Content = "Stop reading",
+            Padding = new Thickness(14, 8),
+            CornerRadius = new CornerRadius(7),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(_stopReading, "Stop reading this folder");
+        _stopReading.Click += (_, _) =>
+        {
+            _scanCancel?.Cancel();
+            Say("Stopping the read. What was read so far stays on screen.");
+            Program.Log.Info("scan stopped by hand: " + _root);
+            if (_stopReading is not null) _stopReading.IsEnabled = false;
+        };
+        buttons.Children.Add(_stopReading);
+
+        var elsewhere = new Button
+        {
+            Content = "Read another folder…",
+            Background = Accent,
+            Foreground = Brushes.White,
+            Padding = new Thickness(14, 8),
+            CornerRadius = new CornerRadius(7),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(elsewhere, "Read another folder instead");
+        elsewhere.Click += (_, _) => Ask("Read another folder", _root, p => GoTo(p));
+        buttons.Children.Add(elsewhere);
+        stack.Children.Add(buttons);
+
+        _content.Children.Add(new Border
+        {
+            Background = Panel,
+            BorderBrush = Line,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(18, 16),
+            Child = stack,
+        });
+    }
+
+    private void ReadingProgress(ScanProgress p)
+    {
+        if (_readingFiles is null || _readingWhere is null) return;
+        _readingFiles.Text = $"{p.Files:N0} files in {p.Folders:N0} folders so far";
+        _readingWhere.Text = "now in " + p.Folder;
     }
 
     private void Placeholder(string message)
