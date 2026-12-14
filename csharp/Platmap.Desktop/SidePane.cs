@@ -124,6 +124,15 @@ public sealed class SidePane
         Changed();
     }
 
+    /// <summary>Shift with a click: everything from the row the cursor was on to this one.</summary>
+    public void PickRangeTo(int at)
+    {
+        if (at < 0 || at >= Rows.Count) return;
+        Picked.Clear();
+        foreach (var path in Picking.Range(Rows.Select(r => r.Path).ToList(), Cursor, at)) Picked.Add(path);
+        Cursor = at;
+    }
+
     public void PickAll()
     {
         if (Rows.Count == 0) { Say("The other pane is empty."); return; }
@@ -334,16 +343,24 @@ public sealed class SidePane
                 return;
             }
             int at = Rows.IndexOf(c);
-            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) || e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            {
+                // Shift picks everything from the row the cursor was on to this one, the same
+                // way the list does: a person moving a folder's worth of files needs a range,
+                // not thirty Ctrl clicks.
+                PickRangeTo(at);
+            }
+            else if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
             {
                 if (!Picked.Remove(c.Path)) Picked.Add(c.Path);
+                Cursor = at;
             }
             else
             {
                 Picked.Clear();
                 Picked.Add(c.Path);
+                Cursor = at;
             }
-            Cursor = at;
             Changed();
             if (e.GetCurrentPoint(row).Properties.IsLeftButtonPressed) BeginDrag(PickedPaths());
         };

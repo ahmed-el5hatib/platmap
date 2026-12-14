@@ -1878,8 +1878,8 @@ public sealed class MainWindow : Window
             rows.Children.Add(row);
         }
         var hint = _split
-            ? "Tab switches sides · F6 moves the picked rows to the other side · F7 copies them there · Ctrl or Shift with a click picks several · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy and paste · Ctrl+Z takes back the last move or copy · Enter opens · Backspace goes up · F2 renames · Delete moves to the bin · / filters by name · Alt+Enter shows the row"
-            : "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Ctrl+Z takes back the last move or copy · Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type · Alt+Enter shows what is on the selected row · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin";
+            ? "Tab switches sides · F6 moves the picked rows to the other side · F7 copies them there · Ctrl or Shift with a click picks several, Shift picks the whole range · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy and paste · Ctrl+Z takes back the last move or copy · Enter opens · Backspace goes up · F2 renames · Delete moves to the bin · / filters by name · Alt+Enter shows the row"
+            : "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several, Shift picks the whole range · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Ctrl+Z takes back the last move or copy · Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type · Alt+Enter shows what is on the selected row · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin";
         ShowFolderBody(Table(rows), hint);
     }
 
@@ -1912,10 +1912,9 @@ public sealed class MainWindow : Window
     private void PickRangeTo(int at)
     {
         if (at < 0 || at >= _folderOrder.Count || _folderOrder.Count == 0) return;
-        int from = _folderSelected >= 0 && _folderSelected < _folderOrder.Count ? _folderSelected : at;
-        int lo = Math.Min(from, at), hi = Math.Max(from, at);
         _folderPicked.Clear();
-        for (int i = lo; i <= hi; i++) _folderPicked.Add(_folderOrder[i].Path);
+        foreach (var path in Picking.Range(_folderOrder.Select(c => c.Path).ToList(), _folderSelected, at))
+            _folderPicked.Add(path);
         _folderSelected = at;
     }
 
