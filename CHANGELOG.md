@@ -4,6 +4,34 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.10] - 2026-12-14
+
+### Fixed
+
+- **A window that said nothing while it read a whole drive.** Opening on `C:\` and walking all of
+  it left the window blank for minutes, which cannot be told apart from a crash: this is what the
+  first run on Windows actually looked like. The window now says what it is doing from the first
+  frame: the path being read, how many files and folders it has found so far, the folder it is in
+  now, and two ways out, Stop reading and Read another folder. Stopping keeps what was read and
+  says so: "Stopped reading / after 178,533 files. What was read so far is on screen."
+
+- **The doctor's report now appears where it lands.** Installed under Program Files a standard
+  user cannot write beside the app, so the report goes to `%LOCALAPPDATA%\Platmap`, and
+  `platmap-doctor.cmd` used to print a pointer to it instead of the report. It now prints the
+  report from whichever of the three places it was written, and says plainly when none of them
+  has one.
+
+### Changed
+
+- **The app opens on your own folder, not the root of a drive.** A drive root is the slowest thing
+  there is to read and the least useful thing to show first. With no folder given it opens on the
+  person's own folder, so files are on screen at once: on Linux it read 9,374 files in 0.08 s.
+
+### Added
+
+- A plain note in the README and on the release page that the downloads are unsigned, with the
+  two clicks that get past the Windows warning (Properties, Unblock; then More info, Run anyway).
+
 ## [0.1.9] - 2026-12-14
 
 ### Added

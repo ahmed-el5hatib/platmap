@@ -18,6 +18,13 @@ in the repository at `dist/v0.1.9` on the `release-assets-0.1.9` branch, because
 been launched on Windows yet, and neither has the installer, so if it will not start, run
 `platmap-doctor.cmd` beside it: [when it will not start](#when-it-will-not-start) says what
 it prints and which file to send.
+
+**These files are not signed, and Windows will say so.** There is no code-signing certificate
+behind this project, so Windows shows "Windows protected your PC" the first time either file is
+run, and "Unknown publisher" if it asks for permission. To get past it: on the downloaded file,
+right-click, Properties, tick **Unblock** at the bottom, OK; then run it and press **More info**,
+then **Run anyway**. Do that for the installer, and again for `platmap.exe` if Windows asks a
+second time.
 [What has run where](docs/RELEASE-0.1.9.md).
 
 **Nothing here deletes a file.** Cleanup moves files into a bin inside the folder, every
@@ -27,6 +34,14 @@ index and the duplicate finder all leave it out: a file you moved to the bin doe
 in search, and it shows up only where it belongs, on the Cleanup screen. Each file there
 carries Show folder beside Restore, which opens the folder it came from without putting
 anything back.
+
+![Reading the first folder](docs/screenshots/reading-first-walk-light.png)
+
+*The first walk of a folder says what it is doing from the first frame: the path it is reading,
+how many files and folders it has found so far, the folder it is in now, and two ways out, Stop
+reading or Read another folder. A window that says nothing while it walks a whole drive cannot be
+told apart from one that has crashed. With no folder given the app opens on your own folder
+rather than the root of a drive, so there is usually something on screen at once.*
 
 ![Taking back a copy puts it in the bin](docs/screenshots/undo-copy-to-bin-light.png)
 
@@ -97,6 +112,7 @@ under the map, and the third press of the right arrow ringed the third of them.*
 | Suggestion engine | working, read-only, rolls up to a few lines |
 | Journal and bin | built and tested |
 | Cleanup screen | working: plan, confirm, move to the bin, restore, a refusal that says why in words, and Empty the bin - the one thing here that deletes for good - which shows how many items and how much space and asks for a second press; it always shows the bin for the folder the app was opened on, so a file deleted in a subfolder is there with its Restore button, and the card names that bin folder; each file in the bin carries Show folder beside Restore, which opens the folder it came from without putting anything back, and says so in words when that folder is gone |
+| First walk | working: the window says which path it is reading, how many files and folders it has found so far and where it is now, with Stop reading and Read another folder on offer from the first frame; with no folder given it opens on the person's own folder, not the root of a drive |
 | Doctor | working: a copy of the app that says what it needs on a machine without opening a window - the runtime it is running on, whether it can write its own folder, settings and log, which disks it can see, and what it read when it scanned the folder the app would open - then says in words what is wrong, if anything is, and names the file it wrote; run it with `--doctor` or with `platmap-doctor.cmd`, which ships beside `platmap.exe`; run on Linux, not yet on Windows |
 | Dark theme | not in the app yet; the dark screenshots below are the prototype |
 | Explorer integration, clipboard watching | not built, not planned for this version |

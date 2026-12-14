@@ -19,6 +19,9 @@ public sealed class ScanResult
     public IReadOnlyList<string> Denied { get; init; } = Array.Empty<string>();
     public double FilesPerSecond => Seconds > 0 ? FileCount / Seconds : 0;
 
+    /// <summary>True when the walk was stopped early; the counts cover what it did read.</summary>
+    public bool Stopped { get; init; }
+
     /// <summary>Set when this result came from a saved tree rather than a fresh walk.</summary>
     public DateTimeOffset? FromCacheAt { get; init; }
 }
@@ -52,8 +55,10 @@ public static class Walker
         var sw = Stopwatch.StartNew();
         var dirs = new ConcurrentDictionary<string, DirRec>(StringComparer.OrdinalIgnoreCase);
         var denied = new ConcurrentBag<string>();
-        WalkTree(root, dirs, denied, options);
+        var progress = new Progress(options);
+        WalkTree(root, dirs, denied, options, progress);
         sw.Stop();
+        progress.Done(root);
 
         // Deepest first so a folder's total includes its subfolders before its parent reads it.
         foreach (var d in dirs.Values.OrderByDescending(d => Depth(d.Path)))
@@ -83,6 +88,7 @@ public static class Walker
             Folders = dirs.Count,
             Seconds = sw.Elapsed.TotalSeconds,
             Denied = denied.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList(),
+            Stopped = options.Cancel.IsCancellationRequested,
         };
     }
 
@@ -124,7 +130,48 @@ public static class Walker
         return node;
     }
 
-    private static void WalkTree(string root, ConcurrentDictionary<string, DirRec> dirs, ConcurrentBag<string> denied, ScanOptions opt)
+    /// <summary>
+    /// Counts what the walk has done and hands it to the caller a few times a second. Reporting
+    /// on every file would cost more than the walk itself.
+    /// </summary>
+    private sealed class Progress
+    {
+        private readonly ScanOptions _opt;
+        private readonly Stopwatch _clock = Stopwatch.StartNew();
+        private long _files;
+        private long _folders;
+        private long _lastMs = -1000;
+
+        public Progress(ScanOptions opt) => _opt = opt;
+
+        public void Folder(string dir)
+        {
+            Interlocked.Increment(ref _folders);
+            Maybe(dir);
+        }
+
+        public void Files(string dir, long count)
+        {
+            Interlocked.Add(ref _files, count);
+            Maybe(dir);
+        }
+
+        /// <summary>The last word, sent even when the walk was quicker than the throttle.</summary>
+        public void Done(string dir) =>
+            _opt.OnProgress?.Invoke(new ScanProgress(Interlocked.Read(ref _files), Interlocked.Read(ref _folders), dir));
+
+        private void Maybe(string dir)
+        {
+            if (_opt.OnProgress is null) return;
+            var ms = _clock.ElapsedMilliseconds;
+            var last = Interlocked.Read(ref _lastMs);
+            if (ms - last < 200) return;
+            if (Interlocked.CompareExchange(ref _lastMs, ms, last) != last) return;
+            _opt.OnProgress(new ScanProgress(Interlocked.Read(ref _files), Interlocked.Read(ref _folders), dir));
+        }
+    }
+
+    private static void WalkTree(string root, ConcurrentDictionary<string, DirRec> dirs, ConcurrentBag<string> denied, ScanOptions opt, Progress progress)
     {
         int threads = Math.Max(1, opt.Threads);
         var queue = new BlockingCollection<string>(new ConcurrentStack<string>(), 1 << 20);
@@ -139,11 +186,16 @@ public static class Walker
             {
                 while (true)
                 {
+                    if (opt.Cancel.IsCancellationRequested)
+                    {
+                        try { queue.CompleteAdding(); } catch (ObjectDisposedException) { }
+                        return;
+                    }
                     string dir;
                     try { dir = queue.Take(); }
                     catch (InvalidOperationException) { return; }
 
-                    try { ProcessDir(dir, dirs, queue, denied, opt, active); }
+                    try { ProcessDir(dir, dirs, queue, denied, opt, active, progress); }
                     catch (Exception ex)
                     {
                         if (dirs.TryGetValue(dir, out var r)) r.Denied = true;
@@ -171,7 +223,7 @@ public static class Walker
     }
 
     private static void ProcessDir(string dir, ConcurrentDictionary<string, DirRec> dirs, BlockingCollection<string> queue,
-                                   ConcurrentBag<string> denied, ScanOptions opt, StrongBox active)
+                                   ConcurrentBag<string> denied, ScanOptions opt, StrongBox active, Progress progress)
     {
         if (!dirs.TryGetValue(dir, out var rec))
         {
@@ -179,13 +231,16 @@ public static class Walker
             dirs[dir] = rec;
         }
 
+        progress.Folder(dir);
         var sw = Stopwatch.StartNew();
+        long found = 0;
         try
         {
             var info = new DirectoryInfo(dir);
             rec.Modified = info.LastWriteTimeUtc;
             foreach (var e in info.EnumerateFileSystemInfos())
             {
+                if (opt.Cancel.IsCancellationRequested) break;
                 FileAttributes attrs;
                 try { attrs = e.Attributes; } catch { continue; }
                 if ((attrs & FileAttributes.ReparsePoint) != 0) continue;
@@ -208,6 +263,7 @@ public static class Walker
                     }
                     catch { }
                     rec.FileCount++;
+                    found++;
                     rec.FileBytes += len;
                     KeepTopFile(rec, e.Name, len, opt.TopFilesPerFolder);
                     if (opt.CollectFiles)
@@ -223,7 +279,9 @@ public static class Walker
         catch (IOException) { rec.Denied = true; denied.Add(dir); opt.OnDenied?.Invoke(dir); }
         sw.Stop();
         rec.SelfMs = sw.ElapsedMilliseconds;
+        progress.Files(dir, found);
 
+        if (opt.Cancel.IsCancellationRequested) return;
         foreach (var sub in rec.Subdirs)
         {
             if (dirs.TryAdd(sub, new DirRec { Path = sub, Parent = dir }))
