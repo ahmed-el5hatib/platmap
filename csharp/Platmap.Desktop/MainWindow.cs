@@ -266,7 +266,8 @@ public sealed class MainWindow : Window
         }
         if (e.Key == Key.F2)
         {
-            RenameSelected();
+            if (_view == "folder" && _split && _sideActive) RenameInSide();
+            else RenameSelected();
             e.Handled = true;
             return;
         }
@@ -2510,6 +2511,35 @@ public sealed class MainWindow : Window
         }
         TransferTo(picked, dest, copy);
         _side.Reload();
+    }
+
+    /// <summary>F2 on the other pane: rename the row its cursor is on, through the same journal.</summary>
+    private void RenameInSide()
+    {
+        if (_side is null) return;
+        if (_side.Picked.Count > 1)
+        {
+            Say($"F2 renames one row at a time. {_side.Picked.Count} are picked in the other pane; click one, or press Esc to drop the rest.");
+            return;
+        }
+        var row = _side.CursorRow;
+        if (row is null) { Say("Pick a row in the other pane first, then press F2."); return; }
+        Ask("Rename " + row.Name + " to", row.Name, typed =>
+        {
+            if (!TryBin(out var bin)) return;
+            var result = new Edits(bin!.Journal).Rename(row.Path, typed);
+            Say(result.Sentence);
+            if (result.Ok)
+            {
+                Program.Log.Info(result.Sentence);
+                _side.Reload();
+                RefreshAfterChange();
+            }
+            else
+            {
+                Program.Log.Warn("rename refused: " + result.Sentence);
+            }
+        });
     }
 
     /// <summary>Delete on the other pane, through the same bin and journal as everywhere else.</summary>
