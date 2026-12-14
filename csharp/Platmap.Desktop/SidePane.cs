@@ -228,6 +228,10 @@ public sealed class SidePane
             ClipToBounds = true,
             Child = grid,
         };
+        // Any click inside the pane gives it the keys, not only a click on a row: a person
+        // clicking the empty space under the last row means this pane, and pressing Ctrl+C
+        // straight after must not copy the list's rows instead.
+        _control.PointerPressed += (_, _) => Activated();
         Update(active);
         return _control;
     }

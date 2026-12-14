@@ -1944,19 +1944,49 @@ public sealed class MainWindow : Window
         return picked;
     }
 
-    /// <summary>Ctrl+C and Ctrl+X: hold the picked rows, and say what will happen on paste.</summary>
+    /// <summary>True when the keys belong to the second pane rather than the list.</summary>
+    private bool SideHasKeys => _split && _sideActive && _side is not null;
+
+    /// <summary>
+    /// Ctrl+C and Ctrl+X: hold the picked rows, and say what will happen on paste. With two
+    /// panes open the rows come from the side that was clicked last, like every other key:
+    /// picking a row in the second pane and pressing Ctrl+C used to copy the list's rows.
+    /// </summary>
     private void ClipPicked(bool cut)
     {
-        var picked = PickedPaths();
-        if (picked.Count == 0) { Say("Pick a row first, then Ctrl+C to copy it or Ctrl+X to cut it."); return; }
-        long bytes = _folderOrder.Where(c => _folderPicked.Contains(c.Path)).Sum(c => c.Bytes);
+        var inSide = SideHasKeys;
+        var picked = inSide ? _side!.PickedPaths() : PickedPaths();
+        if (picked.Count == 0)
+        {
+            Say(inSide
+                ? "Pick a row in the other pane first, then Ctrl+C to copy it or Ctrl+X to cut it."
+                : "Pick a row first, then Ctrl+C to copy it or Ctrl+X to cut it.");
+            return;
+        }
+        var rows = inSide
+            ? _side!.Rows.Where(r => _side.Picked.Contains(r.Path)).ToList()
+            : _folderOrder.Where(c => _folderPicked.Contains(c.Path)).ToList();
         _clipboard.Clear();
         _clipboard.AddRange(picked);
         _clipboardCut = cut;
         var what = picked.Count == 1 ? "1 item" : picked.Count + " items";
+        var where = inSide
+            ? "the other pane, or into this pane if you press it here"
+            : "the folder you are in";
         Say(cut
-            ? $"{what} ({Units.Human(bytes)}) ready to move. Ctrl+V puts it in the folder you are in."
-            : $"{what} ({Units.Human(bytes)}) on the clipboard. Ctrl+V copies it into the folder you are in.");
+            ? $"{what}{SizeOf(rows)} ready to move. Ctrl+V puts it in {where}."
+            : $"{what}{SizeOf(rows)} on the clipboard. Ctrl+V copies it into {where}.");
+    }
+
+    /// <summary>
+    /// The size to put in a sentence about picked rows, or nothing at all when one of them
+    /// has not been measured: a folder listed in a folder view has no size until something
+    /// walks it, and "1 item (0 B)" would be a lie.
+    /// </summary>
+    private static string SizeOf(IReadOnlyList<Node> rows)
+    {
+        if (rows.Count == 0 || rows.Any(r => !r.BytesKnown)) return "";
+        return " (" + Units.Human(rows.Sum(r => r.Bytes)) + ")";
     }
 
     /// <summary>Ctrl+Z: put back the last thing that moved a file, from the journal.</summary>
@@ -1983,10 +2013,10 @@ public sealed class MainWindow : Window
     {
         var picked = PickedPaths();
         if (picked.Count == 0) { Say("Pick a row first."); return; }
-        long bytes = _folderOrder.Where(c => _folderPicked.Contains(c.Path)).Sum(c => c.Bytes);
+        var rows = _folderOrder.Where(c => _folderPicked.Contains(c.Path)).ToList();
         var start = _lastTransferTo ?? _node?.Path ?? _root;
         var what = picked.Count == 1 ? "1 item" : picked.Count + " items";
-        Ask($"{what} ({Units.Human(bytes)}) {(copy ? "copied" : "moved")} to which folder", start.TrimEnd(Path.DirectorySeparatorChar), typed => TransferTo(picked, typed, copy), whole: true);
+        Ask($"{what}{SizeOf(rows)} {(copy ? "copied" : "moved")} to which folder", start.TrimEnd(Path.DirectorySeparatorChar), typed => TransferTo(picked, typed, copy), whole: true);
     }
 
     private void TransferTo(List<string> picked, string destination, bool copy)
@@ -2013,22 +2043,31 @@ public sealed class MainWindow : Window
         RefreshAfterChange();
     }
 
-    /// <summary>Ctrl+V: copy or move the held rows into the folder on screen, through the journal.</summary>
+    /// <summary>
+    /// Ctrl+V: copy or move the held rows into the folder on screen, through the journal.
+    /// The folder on screen means the pane's folder when the pane has the keys, so Ctrl+C in
+    /// one pane and Ctrl+V in the other copies across without reaching for F7.
+    /// </summary>
     private void PasteIntoFolder()
     {
         if (_clipboard.Count == 0) { Say("Nothing is on the clipboard. Ctrl+C copies the picked rows, Ctrl+X cuts them."); return; }
-        if (_node is null) { Say("Open a folder first, then paste."); return; }
+        var inSide = SideHasKeys;
+        var into = inSide ? _side!.Folder : _node?.Path;
+        if (into is null) { Say("Open a folder first, then paste."); return; }
         if (!TryBin(out var bin)) return;
 
-        var into = _node.Path;
         var result = Transfers.To(new Edits(bin!.Journal), _clipboard, into, copy: !_clipboardCut);
         Program.Log.Info($"{(result.Copied ? "copy" : "move")}: {result.Done} of {result.Total} items into {into}, {result.Bytes} bytes");
         Say(result.Summary);
         if (result.Done > 0)
         {
-            _selectAfterRefresh = Path.Combine(into, Path.GetFileName(_clipboard[0].TrimEnd(Path.DirectorySeparatorChar)));
-            _folderSelected = -1;
-            _folderPicked.Clear();
+            if (inSide) _side!.Reload();
+            else
+            {
+                _selectAfterRefresh = Path.Combine(into, Path.GetFileName(_clipboard[0].TrimEnd(Path.DirectorySeparatorChar)));
+                _folderSelected = -1;
+                _folderPicked.Clear();
+            }
         }
         if (_clipboardCut && result.AllDone) _clipboard.Clear();
         RefreshAfterChange();
