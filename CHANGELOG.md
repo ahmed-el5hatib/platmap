@@ -8,11 +8,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
-- **The 0.1.8 downloads need the .NET 8 runtime and do not bundle it.** 0.1.7 and earlier
-  carried the runtime inside the installer, the folder zip and the portable executable, which
-  made them 31 MB, 42 MB and 90 MB. The builds here are the same code without it: the installer
-  is 6.6 MB and the folder zip 9.2 MB. Without the runtime installed Windows says so and stops,
-  so this is a real trade and it is written down rather than discovered.
+- **The 0.1.8 downloads are linked from the repository, not attached to the release.** The
+  installer (31 MB) and the folder zip (42 MB) carry the .NET runtime inside them, like 0.1.7,
+  and are kept at `dist/v0.1.8` on the `release-assets-0.1.8` branch: the release attach path
+  used to build them stops at 25 MB. The release page links both and its Assets list is empty on
+  purpose, so nobody downloads a build that asks for a runtime it does not have.
 
 ### Added
 

@@ -1,15 +1,15 @@
 # Platmap 0.1.8 (Windows, installer)
 
-**Install:** download `platmap-setup-0.1.8.exe` and run it. It installs to
+**Install:** download `platmap-setup-0.1.8.exe` (31 MB) and run it. It installs to
 `C:\Program Files\Platmap`, adds a Start menu shortcut and a desktop shortcut, and
-appears in Add or Remove Programs with its own uninstaller.
+appears in Add or Remove Programs with its own uninstaller. It carries the .NET runtime
+inside it, so nothing else is needed.
 
-**No install:** `platmap-0.1.8-win-x64.zip` is the same build as a folder.
+**No install:** `platmap-0.1.8-win-x64.zip` (42 MB) is the same build as a folder.
 
-**What the machine needs:** the [.NET 8 runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
-(x64). This release does not bundle it, while 0.1.7 and earlier did; without it Windows
-says the runtime is missing and stops. If that is a problem, stay on 0.1.7 until the
-bundled build is back.
+Both are linked from this page and kept in the repository at `dist/v0.1.8` on the
+`release-assets-0.1.8` branch, because they are larger than the release attach path used to
+build them allows (25 MB).
 
 ## What you get that 0.1.7 did not have
 
@@ -64,8 +64,8 @@ arrow keys reaching the markers.
 **Not run, and said plainly:**
 - Nothing has been launched on Windows, including this installer. The Start menu shortcut,
   the Add or Remove Programs entry and the uninstaller are built but unproven.
-- This build needs the .NET 8 runtime installed and does not carry it, so the download is
-  about a tenth of the size of 0.1.7's.
+- The installer and the folder zip are linked from the repository rather than attached to
+  this release: the attach path used here stops at 25 MB, and these are 31 MB and 42 MB.
 - The disk-full message is unit-tested by injecting the failure. It has not been seen on a
   real full drive.
 - No screen reader has been used.
