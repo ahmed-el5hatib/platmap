@@ -222,7 +222,8 @@ public sealed class MainWindow : Window
         if (e.Handled) return;
         if (e.Key == Key.L && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            AskGoTo();
+            if (_view == "folder" && _split && _sideActive) AskGoToSide();
+            else AskGoTo();
             e.Handled = true;
             return;
         }
@@ -1101,6 +1102,24 @@ public sealed class MainWindow : Window
     }
 
     /// <summary>Jump to a folder by typing its path, or to the folder holding a file.</summary>
+    /// <summary>Ctrl+L with the second pane active: jump that pane to a typed folder.</summary>
+    private void AskGoToSide()
+    {
+        if (_side is null) { AskGoTo(); return; }
+        Ask("Other pane: go to folder", _side.Folder.TrimEnd(Path.DirectorySeparatorChar), typed =>
+        {
+            var text = (typed ?? "").Trim().Trim('"');
+            if (text.Length == 0) { Say("Nothing was typed, so the other pane did not move."); return; }
+            string path;
+            try { path = Path.GetFullPath(Environment.ExpandEnvironmentVariables(text)); }
+            catch (Exception ex) { Say("That is not a path this machine can read: " + ex.Message + ". The other pane did not move."); return; }
+            if (File.Exists(path)) path = Path.GetDirectoryName(path) ?? path;
+            _side.GoTo(path);
+            Program.Settings.SplitFolder = _side.Folder;
+            Program.Settings.Save();
+        }, whole: true);
+    }
+
     private void AskGoTo()
     {
         var here = _node?.Path ?? _root;
