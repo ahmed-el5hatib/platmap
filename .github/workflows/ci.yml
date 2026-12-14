@@ -1,0 +1,43 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core:
+    name: core and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore csharp/Platmap.Core.Tests/Platmap.Core.Tests.csproj
+      - name: Build
+        run: dotnet build csharp/Platmap.Core.Tests/Platmap.Core.Tests.csproj -c Release --no-restore
+      - name: Test
+        run: dotnet test csharp/Platmap.Core.Tests/Platmap.Core.Tests.csproj -c Release --no-build --nologo
+      - name: Measurement tool builds
+        run: dotnet build csharp/Platmap.Measure/Platmap.Measure.csproj -c Release
+      - name: Safety path builds
+        run: dotnet build csharp/Platmap.Cli/Platmap.Cli.csproj -c Release
+      - name: Crash harness builds
+        run: dotnet build csharp/CrashHarness/CrashHarness.csproj -c Release
+      - name: Desktop build compiles
+        run: dotnet build csharp/Platmap.App/Platmap.App.csproj -c Release
+      - name: Avalonia build compiles
+        run: dotnet build csharp/Platmap.Desktop/Platmap.Desktop.csproj -c Release
+
+  prototype:
+    name: prototype syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile
+        run: python -m py_compile prototype/scan.py prototype/scan_parallel.py prototype/dupes.py prototype/server.py

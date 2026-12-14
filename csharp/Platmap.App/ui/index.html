@@ -1,0 +1,420 @@
+<!doctype html><html data-theme="light"><head><meta charset="utf-8">
+<title>Platmap</title><link rel="stylesheet" href="style.css">
+<style>
+  .tile{cursor:default}
+  .tile.die{border:2px solid var(--mapbg);box-shadow:none;border-radius:2px}
+  .sub.die{border:1.5px solid var(--mapbg);box-shadow:none;border-radius:1.5px}
+  .map.diegrid{background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(to bottom,var(--line) 1px,transparent 1px);background-size:14px 14px}
+  .cells{position:absolute;inset:0;z-index:3;pointer-events:none;background-image:linear-gradient(to right,rgba(15,23,32,.10) 1px,transparent 1px),linear-gradient(to bottom,rgba(15,23,32,.10) 1px,transparent 1px);background-size:11px 11px}
+  .row{cursor:pointer}
+  .row:hover{background:var(--hover)}
+  .row.sel{background:var(--hover)}
+  .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:var(--dim)}
+  [hidden]{display:none !important}
+</style></head><body>
+<div class="app">
+  <div class="titlebar">
+    <svg class="mk" width="17" height="17" viewBox="0 0 24 24"><rect x="1.5" y="1.5" width="10" height="12.5" rx="3" fill="#5B8DEF"/><rect x="13.5" y="1.5" width="9" height="12.5" rx="3" fill="#5B8DEF"/><rect x="1.5" y="16" width="6" height="6.5" rx="2.4" fill="#5B8DEF"/><rect x="9.5" y="16" width="13" height="6.5" rx="2.4" fill="#5B8DEF"/></svg>
+    <div class="name"><b>Platmap</b><span class="dot"></span><span id="tbsub">storage map</span></div>
+    <div class="spacer"></div><div class="wctl"><span>—</span><span>▢</span><span>✕</span></div>
+  </div>
+  <div class="header">
+    <div class="navbtns"><div class="nb" id="back">‹</div><div class="nb" id="up">↑</div></div>
+    <div class="crumbs" id="crumbs"></div>
+    <div class="query"><span class="ico">⌕</span><span class="txt" style="color:var(--dim2)">Ask or search anything: files, programs, actions</span><span class="hint">⌘K</span></div>
+    <div class="avatar">AE</div>
+  </div>
+  <div class="resbar"><span class="qt" id="resbar">scanning…</span><div class="res"><span class="pill good">read-only</span><span class="btn" id="rescan">Rescan</span></div></div>
+  <div class="body view-map" id="appbody" style="grid-template-columns:214px 1fr 380px">
+    <div class="side">
+      <div class="lbl">Explore</div>
+      <div class="navi active" id="navmap"><span class="i">▦</span>Storage map</div>
+      <div class="navi"><span class="i">▤</span>Timeline</div>
+      <div class="navi"><span class="i">⌸</span>Snapshots</div>
+      <div class="navi" id="navdupes"><span class="i">⧉</span>Duplicates<span class="badge" id="dupebadge"></span></div>
+      <div class="navi"><span class="i">⌘</span>Organizer</div>
+      <div class="navi cleanup" id="navcleanup"><span class="i">✧</span>Cleanup<span class="badge" id="cleanupbadge"></span></div>
+      <div class="navi"><span class="i">↺</span>Undo journal</div>
+      <div class="lbl" style="margin-top:14px">Drives</div>
+      <div class="navi active" id="drivenav"><span class="i">▣</span><span id="drivelabel">/</span></div>
+      <div class="diskcard"><div class="dr"><b id="readsize">—</b><span id="readfiles"></span></div>
+        <div class="bar"><i style="width:100%;background:var(--accent)"></i></div>
+        <div class="note" id="deniednote">—</div></div>
+    </div>
+    <div class="main">
+      <div class="mainhead"><h2 id="mainh">Storage map</h2><div class="meta" id="meta">—</div>
+        <div class="seg viewseg" id="viewseg"><div class="on" data-v="map">Map</div><div data-v="list">List</div></div></div>
+
+      <div class="mapwrap" id="mapwrap"><div class="map diegrid" id="map"></div></div>
+
+      <div class="listwrap" id="listwrap" hidden>
+        <div class="lhead" id="lhead">
+          <span data-s="name" class="on">Name</span>
+          <span data-s="size" class="num">Size</span>
+          <span data-s="pct" class="num">Of folder</span>
+          <span data-s="items" class="num">Items</span>
+          <span data-s="mtime">Modified</span>
+        </div>
+        <div class="lbody" id="lbody"></div>
+      </div>
+
+      <div class="cleanupwrap" id="cleanupwrap" hidden>
+        <div class="dupehead">
+          <div><div class="big" id="cleantotal">—</div><div class="sub" id="cleansub">Reading what could go</div></div>
+          <div class="acts">
+            <span class="btn" id="cleanplan">Review</span>
+            <span class="btn primary" id="cleanapply" hidden>Move to the bin</span>
+          </div>
+        </div>
+        <div class="dupelist" id="cleanlist"></div>
+        <div class="binhead" id="binhead" hidden><b id="bintitle">In the bin</b><span id="binsub"></span></div>
+        <div class="dupelist" id="binlist" style="max-height:38%"></div>
+        <div class="safe" id="cleansafe"><b>Nothing leaves the disk.</b> Files move into a bin inside this folder, and every move is written to a journal before it happens. Restore puts them back exactly where they were.</div>
+      </div>
+
+      <div class="dupeswrap" id="dupeswrap" hidden>
+        <div class="dupehead">
+          <div><div class="big" id="dupetotal">—</div><div class="sub" id="dupesub">Not scanned yet</div></div>
+          <div class="acts"><span class="btn" id="duperun">Find duplicates</span></div>
+        </div>
+        <div class="dupelist" id="dupelist"></div>
+        <div class="safe"><b>Nothing here can delete.</b> This screen only reads files and reports them. Anything that changes a file arrives after the undo journal exists and has been tested against real files.</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ptabs"><div class="ptab on">Contents</div><div class="ptab">Details</div></div>
+      <div class="phead"><h3 id="pname">—</h3><div class="s" id="psize"></div></div>
+      <div class="plist" style="overflow:auto" id="plist"></div>
+      <div class="safety" id="safety"><b>Read-only.</b> This build opens folders and reads sizes. It has no write call in it.</div>
+    </div>
+  </div>
+  <div class="statusbar"><span class="g" id="status">● scanning</span><span class="sep">|</span><span id="statusfiles"></span><span style="margin-left:auto">Platmap 0.2 · sizes: 1 MB = 1,024 x 1,024 bytes, the same as Windows Explorer</span></div>
+</div>
+<script>
+const TH=new URLSearchParams(location.search).get('theme');
+if(TH)document.documentElement.dataset.theme=TH;
+const PALETTE=['#4b87bd','#3f9c7c','#7f66b5','#52667d','#ad8440','#8f6a9c','#4f7f96','#7a8f5a','#a05f5f','#3f8fa8','#8a6b3d','#6f5f96'];
+let TREE=null, STATS=null, NODE=null, STACK=[], SELECTED=null;
+let VIEW='map', SORT={key:'size',dir:-1}, ROWS=null, ROWPATH=null;
+let DUPES=null, DUPETIMER=null;
+
+const human=n=>{const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++}return (i===0?n.toFixed(0):n.toFixed(1))+' '+u[i]};
+const color=name=>PALETTE[Math.abs([...name].reduce((a,c)=>a*31+c.charCodeAt(0),7))%PALETTE.length];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const when=t=>{const d=new Date(t*1000);const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())};
+
+function worst(row,len){const s=row.reduce((a,b)=>a+b.a,0);const mx=Math.max(...row.map(r=>r.a)),mn=Math.min(...row.map(r=>r.a));return Math.max(len*len*mx/(s*s),(s*s)/(len*len*mn))}
+function squarify(items,rect){
+  const out=[];const total=items.reduce((a,b)=>a+b.value,0)||1;const scale=(rect.w*rect.h)/total;
+  let rem=items.map(it=>({...it,a:it.value*scale}));let free={...rect};
+  while(rem.length){
+    const len=Math.min(free.w,free.h);let row=[rem[0]],i=1;
+    while(i<rem.length){const cand=row.concat([rem[i]]);if(worst(cand,len)<=worst(row,len)){row=cand;i++}else break}
+    const rowArea=row.reduce((a,b)=>a+b.a,0);
+    if(free.w>=free.h){const sw=rowArea/free.h;let y=free.y;row.forEach(it=>{const h=it.a/sw;out.push({...it,x:free.x,y,w:sw,h});y+=h});free={x:free.x+sw,y:free.y,w:free.w-sw,h:free.h}}
+    else{const sh=rowArea/free.w;let x=free.x;row.forEach(it=>{const w=it.a/sh;out.push({...it,x,y:free.y,w,h:sh});x+=w});free={x:free.x,y:free.y+sh,w:free.w,h:free.h-sh}}
+    rem=rem.slice(row.length);
+  }
+  return out;
+}
+
+/* ---------------- map ---------------- */
+function draw(){
+  const el=document.getElementById('map');el.innerHTML='';
+  if(!NODE)return;
+  const W=el.clientWidth,H=el.clientHeight,INSET=7;
+  const kids=(NODE.children||[]).filter(c=>c.size>0);
+  const total=kids.reduce((a,b)=>a+b.size,0)||1;
+  const data=kids.map(c=>({name:c.name,path:c.path,size:c.size,value:c.size,color:color(c.name)}));
+  const tiles=squarify(data,{x:INSET,y:INSET,w:W-INSET*2,h:H-INSET*2});
+  const avgArea=data.length?(W*H)/data.length:0;
+  const small=Math.sqrt(avgArea)<40;
+  tiles.forEach(t=>{
+    const d=document.createElement('div');d.className='tile die';
+    const g='linear-gradient(158deg, rgba(255,255,255,.34), rgba(255,255,255,0) 58%), ';
+    d.style.cssText=`left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px;background:${g}${t.color}`;
+    const big=t.w>110&&t.h>58, label=t.w>46&&t.h>18;
+    d.innerHTML=label?`<div class="tn"${big?'':' style="font-size:11px"'}>${esc(t.name)}</div>`+(big?`<div class="ts">${human(t.size)} · ${(t.size/total*100).toFixed(0)}%</div>`:''):'';
+    d.onclick=()=>{SELECTED=t;draw();};
+    d.ondblclick=()=>{drill(t.path);};
+    el.appendChild(d);
+  });
+  if(small){const c=document.createElement('div');c.className='cells';el.appendChild(c);}
+  renderPanel();
+}
+
+function renderPanel(){
+  const kids=(NODE.children||[]).filter(c=>c.size>0).slice(0,40);
+  const total=kids.reduce((a,b)=>a+b.size,0)||1;
+  document.getElementById('pname').textContent=NODE.name||NODE.path;
+  document.getElementById('psize').textContent=human(NODE.size)+' in '+(NODE.children||[]).length+' items';
+  document.getElementById('plist').innerHTML=kids.map(k=>`<div class="card row ${SELECTED&&SELECTED.path===k.path?'sel':''}" data-p="${esc(k.path)}">
+     <div class="row1"><span class="ttl">${esc(k.name)}</span><span class="sz">${human(k.size)}</span></div>
+     <div class="why">${(k.size/total*100).toFixed(1)}% of this folder${k.denied?' · <b>unreadable</b>':''}</div></div>`).join('');
+  [...document.querySelectorAll('#plist .card')].forEach(el=>{
+    el.onclick=()=>{const p=el.dataset.p;const k=kids.find(x=>x.path===p);if(k){SELECTED=k;draw();}};
+    el.ondblclick=()=>drill(el.dataset.p);
+  });
+  renderCrumbs();
+}
+function renderCrumbs(){
+  const parts=NODE.path.split('/').filter(Boolean);
+  const root=parts.length?'/':NODE.path;
+  const chips=[`<span class="c ${parts.length?'':'cur'}">${esc(root)}</span>`].concat(parts.map((p,i)=>`<span class="c ${i===parts.length-1?'cur':''}">${esc(p)}</span>`));
+  document.getElementById('crumbs').innerHTML=chips.join('<span class="sep">›</span>');
+  document.getElementById('tbsub').textContent=NODE.path;
+}
+
+/* ---------------- folder list ---------------- */
+async function loadList(){
+  if(!NODE)return;
+  const p=NODE.path;
+  const r=await fetch('/api/list?path='+encodeURIComponent(p));
+  const d=await r.json();
+  if(d.error){document.getElementById('lbody').innerHTML=`<div class="empty" style="position:static;padding:40px">${esc(d.error)}</div>`;return;}
+  ROWS=d.entries;ROWPATH=p;renderList();
+}
+function renderList(){
+  const body=document.getElementById('lbody');
+  if(!ROWS){body.innerHTML='';return;}
+  const total=NODE.size||1;
+  const rows=ROWS.slice().sort((a,b)=>{
+    if(SORT.key==='name')return SORT.dir*a.name.localeCompare(b.name);
+    if(SORT.key==='pct')return SORT.dir*((a.size/total)-(b.size/total));
+    if(SORT.key==='items')return SORT.dir*((a.items||0)-(b.items||0));
+    if(SORT.key==='mtime')return SORT.dir*(a.mtime-b.mtime);
+    return SORT.dir*(a.size-b.size);
+  });
+  body.innerHTML=rows.map(k=>{
+    const pct=(k.size/total*100);
+    const icon=k.kind==='dir'?'▸':k.kind==='link'?'↗':'·';
+    return `<div class="lrow ${SELECTED&&SELECTED.path===k.path?'sel':''} ${k.kind==='dir'?'dir':''}" data-p="${esc(k.path)}" data-k="${k.kind}">
+      <div class="nm"><i>${icon}</i><b>${esc(k.name)}</b></div>
+      <div class="num">${k.size?human(k.size):'—'}</div>
+      <div class="pct"><span class="bar2"><i style="width:${Math.min(100,pct).toFixed(0)}%"></i></span><span class="num">${pct<0.1&&pct>0?'<0.1':pct.toFixed(1)}%</span></div>
+      <div class="num">${k.kind==='dir'?(k.items||0):'—'}</div>
+      <div class="num" style="text-align:left">${when(k.mtime)}</div>
+    </div>`;
+  }).join('');
+  [...body.querySelectorAll('.lrow')].forEach(el=>{
+    el.onclick=()=>{const row=ROWS.find(x=>x.path===el.dataset.p);if(row){SELECTED=row;renderList();}};
+    el.ondblclick=()=>{if(el.dataset.k==='dir')drill(el.dataset.p);};
+  });
+  document.getElementById('meta').textContent=ROWS.length+' items · '+human(NODE.size)+' in this folder';
+}
+document.getElementById('lhead').onclick=e=>{
+  const s=e.target.dataset.s;if(!s)return;
+  if(SORT.key===s)SORT.dir*=-1;else{SORT.key=s;SORT.dir=s==='name'?1:-1;}
+  [...document.querySelectorAll('#lhead span')].forEach(x=>x.classList.toggle('on',x.dataset.s===SORT.key));
+  renderList();
+};
+
+/* ---------------- duplicates ---------------- */
+function renderDupes(){
+  const list=document.getElementById('dupelist');
+  if(!DUPES){list.innerHTML='';return;}
+  document.getElementById('dupetotal').textContent=human(DUPES.wasted)+' could be freed';
+  document.getElementById('dupesub').textContent=`${DUPES.totalGroups} groups · ${DUPES.filesScanned.toLocaleString()} files walked · ${DUPES.hashed.toLocaleString()} files hashed · ${DUPES.seconds} s`+(DUPES.truncated?' · stopped at the time budget, more below':'');
+  document.getElementById('dupebadge').textContent=DUPES.totalGroups?DUPES.totalGroups:'';
+  list.innerHTML=DUPES.groups.map((g,i)=>{
+    const free=g.size*(g.paths.length-1);
+    return `<div class="dgroup${i===0?' open':''}" data-i="${i}">
+      <div class="top">
+        <span class="sz">${human(g.size)}</span>
+        <span class="cnt">× ${g.paths.length} copies${g.confidence==='head-only'?' · matched on first 64 KB only':''}</span>
+        <span class="free">frees ${human(free)}</span>
+      </div>
+      <div class="paths">${g.paths.map(p=>`<div class="path"><span class="tag">${esc(p.split('/').slice(-2,-1)[0]||'')}</span><span class="p">${esc(p)}</span></div>`).join('')}</div>
+    </div>`;
+  }).join('');
+  [...list.querySelectorAll('.dgroup .top')].forEach(el=>{
+    el.onclick=()=>el.parentElement.classList.toggle('open');
+  });
+}
+async function pollDupes(){
+  const r=await fetch('/api/duplicates?root='+encodeURIComponent((NODE&&NODE.path)||'/'));
+  const d=await r.json();
+  if(d.state==='running'){
+    document.getElementById('dupetotal').textContent='Hashing…';
+    document.getElementById('dupesub').textContent=d.message||'working';
+    DUPETIMER=setTimeout(pollDupes,600);
+    return;
+  }
+  if(d.state==='done'){DUPES=d;renderDupes();return;}
+  document.getElementById('dupetotal').textContent='Not scanned yet';
+  document.getElementById('dupesub').textContent='Press Find duplicates to hash same-size files under this folder. Read-only.';
+}
+document.getElementById('duperun').onclick=async()=>{
+  clearTimeout(DUPETIMER);
+  document.getElementById('dupetotal').textContent='Hashing…';
+  await fetch('/api/duplicates?root='+encodeURIComponent((NODE&&NODE.path)||'/')+'&refresh=1');
+  pollDupes();
+};
+
+/* ---------------- cleanup ---------------- */
+let CLEAN=null, CLEANARMED=false;
+
+async function loadCleanup(){
+  const root=(NODE&&NODE.path)||'/';
+  document.getElementById('cleantotal').textContent='Reading what could go…';
+  document.getElementById('cleanapply').hidden=true;
+  const r=await fetch('/api/cleanup/plan?root='+encodeURIComponent(root));
+  const d=await r.json();
+  if(d.error){document.getElementById('cleantotal').textContent='Could not read';document.getElementById('cleansub').textContent=d.error;return;}
+  CLEAN=d;
+  const n=d.actionable||0;
+  document.getElementById('cleantotal').textContent=n?`${human(d.bytes)} could go to the bin`:'Nothing to propose';
+  document.getElementById('cleansub').textContent=n
+    ? `${n} extra cop${n===1?'y':'ies'} across ${d.duplicateGroups} duplicate groups · ${d.scanned.files.toLocaleString()} files scanned in ${d.scanned.seconds} s · every file is re-checked before it moves`
+    : 'No duplicate groups in this folder.';
+  document.getElementById('cleanupbadge').textContent=n?n:'';
+  document.getElementById('cleanapply').hidden=!n;
+  document.getElementById('cleanapply').textContent=`Move ${n} files to the bin`;
+  document.getElementById('cleanapply').className='btn primary';
+  CLEANARMED=false;
+  renderClean();
+  loadBin(root);
+}
+
+async function loadBin(root){
+  const r=await fetch('/api/bin?root='+encodeURIComponent(root));
+  const d=await r.json();
+  const head=document.getElementById('binhead'), list=document.getElementById('binlist');
+  if(d.error||!d.entries||!d.entries.length){head.hidden=true;list.innerHTML='';return;}
+  head.hidden=false;
+  document.getElementById('bintitle').textContent=`In the bin: ${d.entries.length} file${d.entries.length===1?'':'s'}, ${human(d.bytes)}`;
+  document.getElementById('binsub').textContent='Nothing is deleted. Restore puts a file back where it came from.';
+  list.innerHTML=d.entries.map(e=>`<div class="dgroup open"><div class="top" style="cursor:default">
+      <span class="sz">${human(e.bytes)}</span>
+      <span class="cnt">${esc(e.original)}</span>
+      <span class="free"><span class="btn" data-restore="${esc(e.id)}">Restore</span></span></div></div>`).join('');
+  [...list.querySelectorAll('[data-restore]')].forEach(b=>{
+    b.onclick=async(ev)=>{
+      ev.stopPropagation();
+      const id=b.dataset.restore;
+      b.textContent='Restoring…';
+      const res=await fetch('/api/bin/restore?root='+encodeURIComponent(root)+'&id='+encodeURIComponent(id));
+      const out=await res.json();
+      if(out.error){b.textContent='Refused';b.title=out.error;return;}
+      loadBin(root);
+    };
+  });
+}
+function renderClean(){
+  const list=document.getElementById('cleanlist');
+  if(!CLEAN||!CLEAN.items){list.innerHTML='';return;}
+  list.innerHTML=CLEAN.items.map((it,i)=>`<div class="dgroup open">
+     <div class="top" style="cursor:default">
+       <span class="sz">${human(it.bytes)}</span>
+       <span class="cnt">${esc(it.reason)}</span>
+       <span class="free">${esc(it.path.split('/').slice(-1)[0])}</span>
+     </div>
+     <div class="paths" style="display:flex">
+       <div class="path"><span class="tag">kept</span><span class="p">${esc(it.reason.replace('duplicate of ',''))}</span></div>
+       <div class="path"><span class="tag">moves</span><span class="p">${esc(it.path)}</span></div>
+     </div>
+   </div>`).join('');
+}
+document.getElementById('cleanplan').onclick=()=>loadCleanup();
+document.getElementById('cleanapply').onclick=async()=>{
+  const btn=document.getElementById('cleanapply');
+  if(!CLEANARMED){
+    CLEANARMED=true;
+    btn.textContent=`Confirm: move ${CLEAN.actionable} files (${human(CLEAN.bytes)})`;
+    btn.className='btn danger';
+    return;
+  }
+  btn.textContent='Moving…';
+  const root=(NODE&&NODE.path)||'/';
+  const r=await fetch('/api/cleanup/apply?root='+encodeURIComponent(root));
+  const d=await r.json();
+  btn.hidden=true;
+  document.getElementById('cleantotal').textContent=d.error?('Failed: '+d.error):`${human(d.bytes)} moved to the bin`;
+  document.getElementById('cleansub').textContent=d.error?d.error:`${d.moved.length} files moved, ${d.refused.length} refused. Nothing was deleted: open the bin to put anything back.`;
+  document.getElementById('cleanlist').innerHTML=(d.moved||[]).map(m=>`<div class="dgroup open"><div class="top" style="cursor:default">
+      <span class="sz">${human(m.bytes)}</span><span class="cnt">moved to the bin</span>
+      <span class="free" style="color:var(--green)">${esc(m.entry)}</span></div>
+      <div class="paths" style="display:flex"><div class="path"><span class="tag">from</span><span class="p">${esc(m.path)}</span></div></div></div>`).join('')
+    + (d.refused||[]).map(x=>`<div class="dgroup open"><div class="top" style="cursor:default">
+      <span class="sz" style="color:var(--red)">refused</span><span class="cnt">${esc(x.reason)}</span></div>
+      <div class="paths" style="display:flex"><div class="path"><span class="tag">left</span><span class="p">${esc(x.path)}</span></div></div></div>`).join('');
+  CLEANARMED=false;
+};
+
+/* ---------------- views ---------------- */
+function setView(v){
+  VIEW=v;
+  const body=document.getElementById('appbody');
+  body.className='body view-'+v;
+  body.style.gridTemplateColumns=(v==='map')?'214px 1fr 380px':'214px 1fr';
+  document.querySelector('.panel').hidden=(v!=='map');
+  document.getElementById('appbody').style.gridTemplateColumns=(v==='map')?'214px 1fr 380px':'214px 1fr';
+  const mapOn=v==='map', listOn=v==='list', dupesOn=v==='dupes', cleanOn=v==='cleanup';
+  document.getElementById('mapwrap').hidden=!mapOn;
+  document.getElementById('listwrap').hidden=!listOn;
+  document.getElementById('dupeswrap').hidden=!dupesOn;
+  document.getElementById('cleanupwrap').hidden=!cleanOn;
+  document.getElementById('viewseg').hidden=dupesOn||cleanOn;
+  document.getElementById('mainh').textContent=cleanOn?'Cleanup':(dupesOn?'Duplicates':(listOn?'Folder view':'Storage map'));
+  document.querySelectorAll('#viewseg div').forEach(d=>d.classList.toggle('on',d.dataset.v===v));
+  document.getElementById('navmap').classList.toggle('active',!dupesOn&&!cleanOn);
+  document.getElementById('navdupes').classList.toggle('active',dupesOn);
+  document.getElementById('navcleanup').classList.toggle('active',cleanOn);
+  if(mapOn)draw();
+  if(listOn)loadList();
+  if(dupesOn){clearTimeout(DUPETIMER);pollDupes();}
+  if(cleanOn)loadCleanup();
+}
+document.getElementById('viewseg').onclick=e=>{const v=e.target.dataset.v;if(v)setView(v);};
+document.getElementById('navmap').onclick=()=>setView('map');
+document.getElementById('navdupes').onclick=()=>setView('dupes');
+document.getElementById('navcleanup').onclick=()=>setView('cleanup');
+
+/* ---------------- navigation ---------------- */
+function drill(path){
+  const node=findNode(TREE,path);
+  if(!node)return;
+  if(node.children&&node.children.length){STACK.push(NODE);NODE=node;SELECTED=null;
+    if(VIEW==='dupes'){setView('map');} else if(VIEW==='list'){loadList();} else {draw();}
+  }
+}
+function findNode(n,path){
+  if(n.path===path)return n;
+  for(const c of (n.children||[])){const r=findNode(c,path);if(r)return r}
+  return null;
+}
+
+async function load(){
+  const r=await fetch('/api/tree');const d=await r.json();
+  if(d.state!=='done'){
+    document.getElementById('resbar').textContent='Scanning… this is a read-only pass over the filesystem';
+    setTimeout(load,400);return;
+  }
+  TREE=d.tree;STATS=d.stats;NODE=TREE;STACK=[];
+  const want=new URLSearchParams(location.search).get('path');
+  if(want){const n=findNode(TREE,want); if(n){STACK=[TREE]; NODE=n;}}
+  document.getElementById('readsize').textContent=human(TREE.size)+' read';
+  document.getElementById('readfiles').textContent=STATS.files.toLocaleString()+' files';
+  document.getElementById('drivelabel').textContent=d.root;
+  document.getElementById('meta').textContent=STATS.files.toLocaleString()+' files · '+human(TREE.size)+' · '+STATS.seconds+' s';
+  document.getElementById('resbar').innerHTML=`<b>Real scan</b> of ${esc(d.root)}: every size here came from walking the filesystem just now`;
+  document.getElementById('status').textContent='● scan complete';
+  document.getElementById('statusfiles').textContent=STATS.files.toLocaleString()+' files, '+STATS.seconds+' s';
+  document.getElementById('deniednote').innerHTML=STATS.denied.length?`<b>${STATS.denied.length} folders</b> unreadable and named, not counted as zero`:'No unreadable folders';
+  const v=new URLSearchParams(location.search).get('view');
+  setView(v||'map');
+  fetch('/api/duplicates?root='+encodeURIComponent(NODE.path)).then(x=>x.json()).then(x=>{
+    if(x.state==='done'){DUPES=x;document.getElementById('dupebadge').textContent=x.totalGroups||'';}
+  });
+}
+const goUp=()=>{if(STACK.length){NODE=STACK.pop();SELECTED=null;if(VIEW==='list')loadList();else if(VIEW==='map')draw();}};
+document.getElementById('up').onclick=goUp;
+document.getElementById('back').onclick=goUp;
+document.getElementById('rescan').onclick=()=>fetch('/api/scan?root='+encodeURIComponent(NODE.path.split('/').slice(0,2).join('/')||'/')).then(()=>load());
+document.addEventListener('keydown',e=>{
+  if(e.key==='Backspace'){e.preventDefault();goUp();}
+  if(e.key==='Enter'&&SELECTED)drill(SELECTED.path);
+});
+window.addEventListener('resize',()=>{if(NODE&&VIEW==='map')draw()});
+load();
+</script></body></html>

@@ -1,0 +1,26 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Local scans and reports
+*.json
+!package.json
+!*.template.json
+platmap-cache.json
+platmap-measure*.json
+
+# Editors and OS
+.DS_Store
+.idea/
+*.swp
+
+# Avalonia build tasks cache
+.avalonia-build-tasks/
