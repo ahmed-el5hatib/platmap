@@ -8,6 +8,23 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **Search results can be picked like rows.** Ctrl with a click picks one at a time, Shift with a
+  click picks a range, Ctrl+A picks every result, and Delete then moves the whole set to the bin in
+  one press pair. The keys the query box used to swallow (Delete, Ctrl+A, the arrows, Alt+Enter)
+  now reach the results first; Delete only acts once a row has been picked by hand, so fixing a
+  typo in the search never arms a delete. Proven in the running app on Linux: searched "report"
+  over /tmp/demo15, pressed Ctrl+A ("5 picked · 146.5 KB · Delete moves them all to the bin in one
+  press pair"), pressed Delete twice, and the log reads `batch to the bin: 5 of 5 items, 150000
+  bytes` with the folder left holding only other.bin.
+
+### Fixed
+
+- **Search results no longer keep showing files that have gone.** The results are answered from
+  the index, and the index is rebuilt in the background after any change; the re-run happened
+  before the fresh index was in place, so a file deleted from a result row stayed listed until the
+  next search was typed. The results are now asked again once the fresh index exists: after the
+  batch delete above the line reads "0 matches in 0.1 ms · 1 files indexed".
+
 - **Alt+Enter shows the whole row from a search result.** The folder view has had this card since
   early on; the search results answered Enter and Shift+Enter and nothing else, so seeing a hit's
   exact path and byte count meant opening the file or showing it in its folder first. Proven in

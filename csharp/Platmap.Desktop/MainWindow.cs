@@ -34,6 +34,14 @@ public sealed class MainWindow : Window
     private TextBox? _searchBox;
     private readonly DispatcherTimer _searchTimer = new() { Interval = TimeSpan.FromMilliseconds(140) };
     private List<SearchHit> _hits = new();
+
+    // Search results can be picked like any other rows: Ctrl with a click toggles one, Shift
+    // picks a range, and Delete then moves the whole set to the bin in one batch.
+    private readonly HashSet<string> _hitPicked = new(StringComparer.Ordinal);
+
+    // True once a row has been picked by hand (a click, or Ctrl+A). Until then Delete belongs
+    // to the query box, so someone fixing a typo in the search does not arm a file delete.
+    private bool _hitsPickedByHand;
     private int _selected = -1;
     private readonly StackPanel _resultRows = new() { Spacing = 0 };
     private string _view = "map";
@@ -242,6 +250,14 @@ public sealed class MainWindow : Window
         // A text field keeps its own keys, including the arrows and Enter.
         var focused = FocusManager?.GetFocusedElement();
         if (focused is TextBox box && !box.IsEffectivelyVisible) focused = null;   // a closed prompt must not keep the keys
+        // In the search view the query box holds the keys, and a text box eats Delete, Ctrl+A
+        // and the arrows for its own text. The results are a list, so they answer those keys
+        // first; Delete only acts once a row has been picked by hand.
+        if (_view == "search" && focused is TextBox && _searchBox is not null && HandleSearchListKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
         if (focused is TextBox or ComboBox or Avalonia.Controls.Primitives.SelectingItemsControl) return;
         if (_view == "folder" && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
@@ -734,7 +750,14 @@ public sealed class MainWindow : Window
                     {
                         _index = built;
                         if (_searchBox is not null) _searchBox.IsEnabled = true;
-                        if (_view == "search" && _searchBox is null) ShowSearch();
+                        // The results are answered from the index, so they are asked again once the
+                        // fresh one exists: a file deleted from a result row used to stay in the
+                        // list until the next search was typed.
+                        if (_view == "search")
+                        {
+                            if (_searchBox is null) ShowSearch();
+                            else RunSearch(_searchBox.Text ?? "");
+                        }
                         if (Program.DumpA11y) Dispatcher.UIThread.Post(() => DumpAccessibleNames("search"), DispatcherPriority.Background);
                     });
                 });
@@ -793,7 +816,7 @@ public sealed class MainWindow : Window
 
         var hint = new TextBlock
         {
-            Text = "Ctrl+F jumps here · Up and Down move · Enter opens the file · Shift+Enter shows it in its folder · Alt+Enter shows the row · F2 renames it · Delete moves it to the bin · Esc clears",
+            Text = "Ctrl+F jumps here · Up and Down move · Enter opens the file · Shift+Enter shows it in its folder · Alt+Enter shows the row · Ctrl or Shift with a click picks several · Ctrl+A picks every result · Delete moves what is picked to the bin · F2 renames it · Esc clears",
             FontSize = 11.5,
             Foreground = Dim2,
             Margin = new Thickness(2, 8, 0, 8),
@@ -827,12 +850,32 @@ public sealed class MainWindow : Window
         switch (e.Key)
         {
             case Key.Down:
-                if (_hits.Count > 0) { _selected = Math.Min(_selected + 1, _hits.Count - 1); RenderHits(); }
+                if (_hits.Count > 0)
+                {
+                    _selected = Math.Min(_selected + 1, _hits.Count - 1);
+                    PickOnlyHit(_selected);
+                    RenderHits();
+                }
                 e.Handled = true;
                 break;
             case Key.Up:
-                if (_hits.Count > 0) { _selected = Math.Max(_selected - 1, 0); RenderHits(); }
+                if (_hits.Count > 0)
+                {
+                    _selected = Math.Max(_selected - 1, 0);
+                    PickOnlyHit(_selected);
+                    RenderHits();
+                }
                 e.Handled = true;
+                break;
+            case Key.A:
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+                {
+                    _hitPicked.Clear();
+                    foreach (var hit in _hits) _hitPicked.Add(hit.Path);
+                    if (_selected < 0 && _hits.Count > 0) _selected = 0;
+                    RenderHits();
+                    e.Handled = true;
+                }
                 break;
             case Key.Enter:
             {
@@ -871,8 +914,9 @@ public sealed class MainWindow : Window
             }
             case Key.Delete:
             {
-                var hit = _selected >= 0 && _selected < _hits.Count ? _hits[_selected] : null;
-                if (hit is not null) DeleteToBin(hit.Path);
+                var picked = PickedHits();
+                if (picked.Count == 0) Say("Pick a result first, then press Delete.");
+                else DeletePaths(picked.Select(h => h.Path).ToList(), picked.Sum(h => h.Bytes), "deleted from search");
                 e.Handled = true;
                 break;
             }
@@ -881,6 +925,7 @@ public sealed class MainWindow : Window
 
     private void RunSearch(string query)
     {
+        _hitsPickedByHand = false;
         var index = _index;
         if (index is null) return;
         if (string.IsNullOrWhiteSpace(query))
@@ -915,8 +960,29 @@ public sealed class MainWindow : Window
     private void RenderHits()
     {
         _resultRows.Children.Clear();
+        // A new search drops whatever was picked in the old one, so nothing is acted on that
+        // is no longer on screen.
+        _hitPicked.RemoveWhere(p => !_hits.Any(h => string.Equals(h.Path, p, StringComparison.Ordinal)));
         if (_showDetails && _selected >= 0 && _selected < _hits.Count)
             _resultRows.Children.Add(DetailsCard(AsNode(_hits[_selected])));
+        if (_hitPicked.Count > 1)
+        {
+            long bytes = _hits.Where(h => _hitPicked.Contains(h.Path)).Sum(h => h.Bytes);
+            _resultRows.Children.Add(new Border
+            {
+                Background = Solid("#f7f9fb"),
+                BorderBrush = Line,
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(12, 7),
+                Child = new TextBlock
+                {
+                    Text = $"{_hitPicked.Count} picked · {Units.Human(bytes)} · Delete moves them all to the bin in one press pair",
+                    FontSize = 12,
+                    Foreground = Dim,
+                    TextWrapping = TextWrapping.Wrap,
+                },
+            });
+        }
         _resultRows.Children.Add(HeaderRow(new[] { "Name", "Size", "Folder", "Why it matched" }));
         if (_hits.Count == 0)
         {
@@ -935,9 +1001,29 @@ public sealed class MainWindow : Window
         for (int i = 0; i < _hits.Count; i++)
         {
             var hit = _hits[i];
-            var row = HitRow(hit, i == _selected);
+            var row = HitRow(hit, _hitPicked.Contains(hit.Path));
             var captured = i;
-            row.PointerPressed += (_, _) => { _selected = captured; RenderHits(); };
+            row.PointerPressed += (_, e) =>
+            {
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+                {
+                    _hitPicked.Clear();
+                    foreach (var path in Picking.Range(_hits.Select(h => h.Path).ToList(), _selected, captured))
+                        _hitPicked.Add(path);
+                }
+                else if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+                {
+                    if (!_hitPicked.Remove(hit.Path)) _hitPicked.Add(hit.Path);
+                }
+                else
+                {
+                    _hitPicked.Clear();
+                    _hitPicked.Add(hit.Path);
+                }
+                _hitsPickedByHand = true;
+                _selected = captured;
+                RenderHits();
+            };
             row.DoubleTapped += (_, _) => Reveal(hit.Path);
             _resultRows.Children.Add(row);
         }
@@ -2091,24 +2177,34 @@ public sealed class MainWindow : Window
     private void DeletePicked()
     {
         var picked = _folderOrder.Where(c => _folderPicked.Contains(c.Path)).ToList();
-        if (picked.Count == 0) { Say("Pick a row first, then press Delete."); return; }
-        if (picked.Count == 1) { DeleteToBin(picked[0].Path); return; }
+        DeletePaths(picked.Select(p => p.Path).ToList(), picked.Sum(p => p.Bytes), "deleted from the window");
+    }
 
-        var key = string.Join("\u0001", picked.Select(p => p.Path).OrderBy(p => p, StringComparer.Ordinal));
-        long bytes = picked.Sum(p => p.Bytes);
+    /// <summary>
+    /// Delete on a set of rows, from the folder view or from search results. One row keeps the
+    /// old two-press habit; several go to the bin in one batch, and the second press says how
+    /// many and how much before anything moves.
+    /// </summary>
+    private void DeletePaths(List<string> paths, long bytes, string where)
+    {
+        if (paths.Count == 0) { Say("Pick a row first, then press Delete."); return; }
+        if (paths.Count == 1) { DeleteToBin(paths[0]); return; }
+
+        var key = string.Join("\u0001", paths.OrderBy(p => p, StringComparer.Ordinal));
         if (_armedDeleteSet != key)
         {
             _armedDeleteSet = key;
-            Say($"Press Delete again to move {picked.Count} items ({Units.Human(bytes)}) to the bin. Nothing is deleted, and all of them can be restored.");
+            Say($"Press Delete again to move {paths.Count} items ({Units.Human(bytes)}) to the bin. Nothing is deleted, and all of them can be restored.");
             return;
         }
         _armedDeleteSet = null;
         if (!TryBin(out var bin)) return;
-        var result = BulkActions.MoveToBin(bin!, picked.Select(p => p.Path).ToList(), "deleted from the window");
+        var result = BulkActions.MoveToBin(bin!, paths, where);
         Program.Log.Info($"batch to the bin: {result.Moved} of {result.Total} items, {result.Bytes} bytes");
         Say(result.Summary);
         _folderSelected = -1;
         _folderPicked.Clear();
+        _hitPicked.Clear();
         RefreshAfterChange();
     }
 
@@ -2116,6 +2212,63 @@ public sealed class MainWindow : Window
     /// What the selected row actually is, for the times a column is not enough: the whole
     /// path, the exact byte count, when it changed, and how much is inside a folder.
     /// </summary>
+    /// <summary>The picked search results, or the row the cursor is on when nothing else is picked.</summary>
+    private List<SearchHit> PickedHits()
+    {
+        var picked = _hits.Where(h => _hitPicked.Contains(h.Path)).ToList();
+        if (picked.Count == 0 && _selected >= 0 && _selected < _hits.Count) picked.Add(_hits[_selected]);
+        return picked;
+    }
+
+    /// <summary>
+    /// The keys the results answer while the query box still has the keys. Returns true when the
+    /// key was used here, so the box never sees it.
+    /// </summary>
+    private bool HandleSearchListKey(KeyEventArgs e)
+    {
+        bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        switch (e.Key)
+        {
+            case Key.Down when _hits.Count > 0:
+                _selected = Math.Min(_selected + 1, _hits.Count - 1);
+                PickOnlyHit(_selected);
+                _hitsPickedByHand = true;
+                RenderHits();
+                return true;
+            case Key.Up when _hits.Count > 0:
+                _selected = Math.Max(_selected - 1, 0);
+                PickOnlyHit(_selected);
+                _hitsPickedByHand = true;
+                RenderHits();
+                return true;
+            case Key.A when ctrl && _hits.Count > 0:
+                _hitPicked.Clear();
+                foreach (var hit in _hits) _hitPicked.Add(hit.Path);
+                if (_selected < 0) _selected = 0;
+                _hitsPickedByHand = true;
+                RenderHits();
+                return true;
+            case Key.Enter when e.KeyModifiers.HasFlag(KeyModifiers.Alt) && _hits.Count > 0:
+                _showDetails = !_showDetails;
+                RenderHits();
+                return true;
+            case Key.Delete when _hitsPickedByHand:
+            {
+                var picked = PickedHits();
+                if (picked.Count == 0) return false;
+                DeletePaths(picked.Select(h => h.Path).ToList(), picked.Sum(h => h.Bytes), "deleted from search");
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void PickOnlyHit(int at)
+    {
+        _hitPicked.Clear();
+        if (at >= 0 && at < _hits.Count) _hitPicked.Add(_hits[at].Path);
+    }
+
     /// <summary>A search hit as the row the details card knows how to describe.</summary>
     private static Node AsNode(SearchHit hit) => new()
     {
