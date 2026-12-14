@@ -10,11 +10,13 @@ All notable changes to this project are recorded here. The format follows
 
 - **Enter opens a file from the map, and the arrows answer every press.** Enter on a file
   tile hands it to its own program, the way the list does; on a folder tile it still goes in.
-  Getting there meant fixing the arrows: the map rebuilt the whole view on every keypress, so
-  a press arriving during a rebuild was thrown away and Enter was left with nothing selected.
-  A selection change now redraws the canvas in place. Proven in the running app on Linux:
-  Down, Enter into /tmp/demo9/src, two Downs landing on `a.bin` (they used to drop one), and
-  Enter gave "Opened a.bin" on the line and `opened /tmp/demo9/src/a.bin` in the log.
+  A selection change now redraws the canvas in place instead of rebuilding the whole view,
+  which is less work per keypress and leaves the tiles in place while the selection moves.
+  Proven in the running app on Linux: Down, Enter into /tmp/demo9/src, two Downs landing on
+  `a.bin`, and Enter gave "Opened a.bin" on the line and `opened /tmp/demo9/src/a.bin` in the
+  log. (An earlier note here said the old code threw keypresses away. That was not
+  established: the lost keys were my test harness sending to a window with no X focus. The
+  redraw is still the right thing, and it is what made the Enter path verifiable.)
 
 - **Delete works on the map.** The map answered the arrows, Enter and F2 but not Delete, so
   the view that shows you where the space went was the one view you could not act in. Delete
