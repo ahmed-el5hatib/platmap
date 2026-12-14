@@ -37,7 +37,7 @@ move is journalled before it happens, and Restore puts a file back where it came
 | Duplicate finder | working, 1,327 groups and 674.5 MB found on /usr |
 | Search | working in the window: 132,828 files indexed, a selective word answered in 3-8 ms (about 60 ms for a word that matches most of the drive), each row saying why it matched; Enter opens the file, Shift+Enter shows it in its folder |
 | Saved index and map | working: the walk and the index are written to disk and loaded on the next start, so the map is drawn and search answers before the disk has been read again |
-| Keyboard | working across search, the map and the folder view: arrows move a selection, Shift with the arrows extends it, Ctrl+A picks every row, Esc drops back to one, Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, Enter goes in, Backspace comes out, Ctrl+F jumps to search, F2 renames, Ctrl+Shift+N makes a folder, Ctrl+L jumps to a typed path, Alt+Left and Alt+Right walk back and forward through the folders you opened, S changes the sort column and Shift+S turns it around, F keeps folders above files and remembers it, F5 reads the folder again, Home and End jump to the ends and PageUp and PageDown move a screen at a time, `/` filters the folder by name and Esc clears it |
+| Keyboard | working across search, the map and the folder view, and the map answers Delete on the selected tile the same way the list does (a second press confirms, the file goes to the bin inside the folder): arrows move a selection, Shift with the arrows extends it, Ctrl+A picks every row, Esc drops back to one, Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste, Enter goes in, Backspace comes out, Ctrl+F jumps to search, F2 renames, Ctrl+Shift+N makes a folder, Ctrl+L jumps to a typed path, Alt+Left and Alt+Right walk back and forward through the folders you opened, S changes the sort column and Shift+S turns it around, F keeps folders above files and remembers it, F5 reads the folder again, Home and End jump to the ends and PageUp and PageDown move a screen at a time, `/` filters the folder by name and Esc clears it |
 | Two panes | working: a second folder beside the list, with its own rows and its own sort; click a side to make it the one the keys act on, Tab switches, F6 moves the picked rows to the other side and F7 copies them there, dragging a row onto a folder row in either pane moves it, both ways, the second pane has its own filter box for long folders, F2 renames the row its cursor is on and Ctrl+Shift+N makes a folder in it, and the second folder is remembered between runs |
 | Recent folders | working: the sidebar lists the last six folders you were in, newest first, and one click goes back there; it is the same trail Alt+Left walks |
 | Settings screen | working: start folder, folders never proposed for cleanup, folders left out of scans, result count, log level, saved to `settings.json` |
@@ -93,6 +93,12 @@ things.*
 
 *Ctrl+Shift+N with the second pane active: `inbox2` is made in /tmp/demo9, the line reads
 "Made the folder inbox2.", and the pane lists it at once.*
+
+![Delete on the map](docs/screenshots/map-delete-light.png)
+
+*Delete on the map: the selected tile is a file, the first press asks, the second moves it to
+the bin inside the folder. The line reads "Moved big.bin to the bin. Restore it from Cleanup.
+Nothing was deleted." and the map redraws without it.*
 
 ![Renaming in the second pane](docs/screenshots/second-pane-rename-light.png)
 

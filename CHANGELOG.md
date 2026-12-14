@@ -8,6 +8,14 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- **Delete works on the map.** The map answered the arrows, Enter and F2 but not Delete, so
+  the view that shows you where the space went was the one view you could not act in. Delete
+  on a selected tile is the same bin move as in the list, with the same second press, and the
+  map redraws without the tile. Proven in the running app on Linux: on /tmp/demo10 the tile
+  for `big.bin` was selected, the first Delete asked, the second answered "Moved big.bin to
+  the bin. Restore it from Cleanup. Nothing was deleted." and the log reads
+  `moved to the bin: /tmp/demo10/big.bin -> /tmp/demo10/.platmap-bin/.../big.bin`.
+
 - **Ctrl+Shift+N makes a folder in the second pane.** Same `Edits.NewFolder` and the same
   journal as the list, made in the folder the pane is showing, and the pane lists it straight
   away. Proven in the running app on Linux: with the second pane on /tmp/demo9, Ctrl+Shift+N,
