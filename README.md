@@ -19,6 +19,13 @@ is the app's own folder, `.platmap-bin`, so the folder list, the second pane, th
 index and the duplicate finder all leave it out: a file you moved to the bin does not come back
 in search, and it shows up only where it belongs, on the Cleanup screen.
 
+![Taking back a copy puts it in the bin](docs/screenshots/undo-copy-to-bin-light.png)
+
+*Ctrl+Z after a copy: the copy is taken back by putting it in the bin, so the line reads "Took
+the copy back: a.txt is in the bin. Restore it from Cleanup. Nothing was deleted." and Cleanup
+lists /tmp/demo12/dest/a.txt with its Restore button. The folder it was copied into is empty
+again and the original was never touched.*
+
 ![A file moved to the bin does not come back in search](docs/screenshots/bin-not-in-search-light.png)
 
 *After "Moved big.bin to the bin", searching `big` answers "0 matches": the bin is the app's own
@@ -40,7 +47,7 @@ its Restore button.*
 | Read-only scanner | working, 132,828 files in 0.4 s on a Linux tree, ~325,000 files/s |
 | Treemap layout | working, area equals bytes, checked numerically |
 | Folder view | working, drill-in, Alt+Enter shows the selected row in full (path, kind, exact bytes, modified), every entry in the folder read from disk so nothing is hidden by the scan (the app's own `.platmap-bin` excepted, since it is the app's bookkeeping and not yours), empty folders listed rather than dropped, every column carrying its own gap, Enter or a double click opens a file with its own program, Delete moves it to the bin after a confirming second press, F2 renames, click a column heading to sort by name, size, item count or modified time, `/` narrows the rows to the names that contain what you type, and Ctrl or Shift with a click picks several rows to move to the bin in one batch |
-| Copy, cut and paste | working: Ctrl+C holds the picked rows, Ctrl+X holds them to move, Ctrl+V puts them into the folder on screen; a name that is already there stops it instead of overwriting, a folder copies with everything inside it, and every copy and move goes into the same journal as a delete; Ctrl+Z puts back the last move or rename, read out of that journal; Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type, so a move does not need a walk to the destination first; with two panes open all three keys act on the side you clicked last, so Ctrl+C in one pane and Ctrl+V in the other copies across without reaching for F7, and a sentence about picked folders no longer claims they are 0 B |
+| Copy, cut and paste | working: Ctrl+C holds the picked rows, Ctrl+X holds them to move, Ctrl+V puts them into the folder on screen; a name that is already there stops it instead of overwriting, a folder copies with everything inside it, and every copy and move goes into the same journal as a delete; Ctrl+Z takes back the last move, rename or copy, read out of that journal: a move goes back where it came from, and a copy is put in the bin so it can still be restored, because an undo never deletes anything; Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type, so a move does not need a walk to the destination first; with two panes open all three keys act on the side you clicked last, so Ctrl+C in one pane and Ctrl+V in the other copies across without reaching for F7, and a sentence about picked folders no longer claims they are 0 B |
 | Go to a path | working: Ctrl+L opens a one-line box with the current folder in it, Enter jumps there; a path outside the folder being read becomes the new folder, a path to a file opens its folder with that file selected, and a path that does not exist says so and changes nothing |
 | Rename and new folder | working: F2 renames the selected row or search result and leaves the extension out of the selection, Ctrl+Shift+N makes a folder in the folder you are in, both are written to the journal before anything is touched, and a refused name says which rule it broke (empty, a separator, a name Windows keeps for a device) |
 | Duplicate finder | working, 1,327 groups and 674.5 MB found on /usr |
@@ -56,7 +63,7 @@ its Restore button.*
 | Accessible names | working: every tile, folder row and search result carries a name a screen reader can read; checked by printing them, not by a screen reader |
 | Suggestion engine | working, read-only, rolls up to a few lines |
 | Journal and bin | built and tested |
-| Cleanup screen | working: plan, confirm, move to the bin, restore, a refusal that says why in words, and Empty the bin - the one thing here that deletes for good - which shows how many items and how much space and asks for a second press |
+| Cleanup screen | working: plan, confirm, move to the bin, restore, a refusal that says why in words, and Empty the bin - the one thing here that deletes for good - which shows how many items and how much space and asks for a second press; it always shows the bin for the folder the app was opened on, so a file deleted in a subfolder is there with its Restore button, and the card names that bin folder |
 | Dark theme | not in the app yet; the dark screenshots below are the prototype |
 | Explorer integration, clipboard watching | not built, not planned for this version |
 

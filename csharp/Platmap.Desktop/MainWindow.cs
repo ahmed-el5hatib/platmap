@@ -1878,8 +1878,8 @@ public sealed class MainWindow : Window
             rows.Children.Add(row);
         }
         var hint = _split
-            ? "Tab switches sides · F6 moves the picked rows to the other side · F7 copies them there · Ctrl or Shift with a click picks several · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy and paste · Ctrl+Z puts back the last move · Enter opens · Backspace goes up · F2 renames · Delete moves to the bin · / filters by name · Alt+Enter shows the row"
-            : "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Ctrl+Z puts back the last move · Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type · Alt+Enter shows what is on the selected row · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin";
+            ? "Tab switches sides · F6 moves the picked rows to the other side · F7 copies them there · Ctrl or Shift with a click picks several · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy and paste · Ctrl+Z takes back the last move or copy · Enter opens · Backspace goes up · F2 renames · Delete moves to the bin · / filters by name · Alt+Enter shows the row"
+            : "Click a column heading to sort · / filters by name · Ctrl or Shift with a click picks several · Shift with Up and Down extends · Ctrl+A picks every row · Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste · Ctrl+Z takes back the last move or copy · Ctrl+Shift+C and Ctrl+Shift+M send the picked rows to a folder you type · Alt+Enter shows what is on the selected row · F5 reads the folder again · F keeps folders above files · Home and End jump · Up and Down move · Enter opens · Backspace goes up · F2 renames · Ctrl+Shift+N makes a folder · Ctrl+L jumps to a path · Alt+Left and Alt+Right go back and forward · Delete moves what is picked to the bin";
         ShowFolderBody(Table(rows), hint);
     }
 
@@ -1993,7 +1993,7 @@ public sealed class MainWindow : Window
     private void UndoLast()
     {
         if (!TryBin(out var bin)) return;
-        var result = Undo.LastMove(bin!.Journal);
+        var result = Undo.Last(bin!);
         Program.Log.Info("undo: " + result.Sentence);
         Say(result.Sentence);
         if (result.Ok)
@@ -2767,7 +2767,11 @@ public sealed class MainWindow : Window
         _content.Children.Clear();
         var stack = new StackPanel { Spacing = 10 };
 
-        var binOk = Bin.TryOpen(root, out var openedBin, out var binProblem) && openedBin is not null;
+        // Every delete and every copy-taken-back goes to the bin at the root the app was opened
+        // on, whatever folder is on screen, so this reads that bin and not the one for the
+        // folder being looked at: standing in a subfolder used to show an empty bin while the
+        // file the person had just deleted sat in the root's bin.
+        var binOk = Bin.TryOpen(_root, out var openedBin, out var binProblem) && openedBin is not null;
         if (!binOk)
         {
             // No bin means no move button at all: nothing is offered that cannot be done.
@@ -2838,7 +2842,7 @@ public sealed class MainWindow : Window
                     Children =
                     {
                         new TextBlock { Text = $"{inBin.Count} item{(inBin.Count == 1 ? "" : "s")} in the bin · {Units.Human(binBytes)}", FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = TextBrush },
-                        new TextBlock { Text = "Restoring puts one back where it came from. Emptying the bin is the only thing here that deletes for good.", FontSize = 11.5, Foreground = Dim2, TextWrapping = TextWrapping.Wrap, MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Left },
+                        new TextBlock { Text = "The bin is " + Path.Combine(_root, Bin.DefaultFolderName) + ". Restoring puts one back where it came from. Emptying the bin is the only thing here that deletes for good.", FontSize = 11.5, Foreground = Dim2, TextWrapping = TextWrapping.Wrap, MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Left },
                     },
                 });
                 Grid.SetColumn(emptyButton, 1);

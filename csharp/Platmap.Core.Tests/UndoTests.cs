@@ -29,6 +29,67 @@ public class UndoTests : IDisposable
     }
 
     [Fact]
+    public void ACopyIsTakenBackIntoTheBinAndTheOriginalStays()
+    {
+        var original = Make("note.txt", 42);
+        Directory.CreateDirectory(Path.Combine(_root, "dest"));
+        var bin = new Bin(_root);
+        var edits = new Edits(bin.Journal);
+        var copy = edits.CopyTo(original, Path.Combine(_root, "dest"));
+        Assert.True(copy.Ok);
+        var made = Path.Combine(_root, "dest", "note.txt");
+        Assert.True(File.Exists(made));
+
+        var undo = Undo.Last(bin);
+
+        Assert.True(undo.Ok);
+        Assert.Contains("in the bin", undo.Sentence);
+        Assert.False(File.Exists(made));
+        Assert.True(File.Exists(original));
+        Assert.Single(bin.Entries());
+        Assert.Equal(made, bin.Entries()[0].OriginalPath);
+    }
+
+    [Fact]
+    public void TakingBackACopyThatIsGoneSaysSoAndTouchesNothing()
+    {
+        var original = Make("note.txt", 42);
+        Directory.CreateDirectory(Path.Combine(_root, "dest"));
+        var bin = new Bin(_root);
+        var edits = new Edits(bin.Journal);
+        Assert.True(edits.CopyTo(original, Path.Combine(_root, "dest")).Ok);
+        File.Delete(Path.Combine(_root, "dest", "note.txt"));
+
+        var undo = Undo.Last(bin);
+
+        Assert.False(undo.Ok);
+        Assert.Contains("nothing was taken back", undo.Sentence);
+        Assert.Empty(bin.Entries());
+        Assert.True(File.Exists(original));
+    }
+
+    [Fact]
+    public void TheNewestChangeIsTheOneTakenBack()
+    {
+        var first = Make("first.txt", 10);
+        Directory.CreateDirectory(Path.Combine(_root, "dest"));
+        var bin = new Bin(_root);
+        var edits = new Edits(bin.Journal);
+        Assert.True(edits.MoveTo(first, Path.Combine(_root, "dest")).Ok);
+        var copied = Make("second.txt", 20);
+        Assert.True(edits.CopyTo(copied, Path.Combine(_root, "dest")).Ok);
+
+        var undo = Undo.Last(bin);
+
+        Assert.True(undo.Ok);
+        Assert.Contains("Took the copy back", undo.Sentence);
+        // The move is still where it was put: only the copy was taken back.
+        Assert.True(File.Exists(Path.Combine(_root, "dest", "first.txt")));
+        Assert.False(File.Exists(Path.Combine(_root, "dest", "second.txt")));
+        Assert.True(File.Exists(copied));
+    }
+
+    [Fact]
     public void ARenameIsPutBack()
     {
         var original = Make("note.txt", 42);
