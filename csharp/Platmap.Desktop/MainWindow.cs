@@ -3202,7 +3202,7 @@ public sealed class MainWindow : Window
 
         foreach (var entry in entries.Take(100))
         {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("110,*,Auto"), Margin = new Thickness(14, 0) };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("110,*,Auto,Auto"), Margin = new Thickness(14, 0) };
             row.Children.Add(new TextBlock { Text = Units.Human(entry.Bytes), FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Foreground = TextBrush });
             var path = new TextBlock { Text = entry.OriginalPath, FontSize = 12, Foreground = Dim, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             Grid.SetColumn(path, 1);
@@ -3225,7 +3225,31 @@ public sealed class MainWindow : Window
                 else _status.Text = "Restored to " + result;
                 RenderCleanup(root);
             };
-            Grid.SetColumn(restore, 2);
+            // The folder a binned file came from, one click away: a person looking at the bin
+            // wants to see what is left next to it before deciding to restore.
+            var showFolder = new Button
+            {
+                Content = "Show folder",
+                Padding = new Thickness(10, 5),
+                CornerRadius = new CornerRadius(6),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0),
+            };
+            AutomationProperties.SetName(showFolder, "Show folder " + (Path.GetDirectoryName(entry.OriginalPath) ?? ""));
+            var origin = Path.GetDirectoryName(entry.OriginalPath);
+            showFolder.Click += (_, _) =>
+            {
+                Program.Log.Info("cleanup: show folder for " + entry.OriginalPath);
+                if (string.IsNullOrEmpty(origin) || !Directory.Exists(origin))
+                {
+                    Say("The folder " + (origin ?? "that file came from") + " is not there any more, so there is nowhere to show. Nothing changed.");
+                    return;
+                }
+                GoTo(origin);
+            };
+            Grid.SetColumn(showFolder, 2);
+            row.Children.Add(showFolder);
+            Grid.SetColumn(restore, 3);
             row.Children.Add(restore);
             stack.Children.Add(new Border
             {

@@ -22,7 +22,9 @@ been launched on Windows yet, and neither has the installer.
 move is journalled before it happens, and Restore puts a file back where it came from. That bin
 is the app's own folder, `.platmap-bin`, so the folder list, the second pane, the map, the search
 index and the duplicate finder all leave it out: a file you moved to the bin does not come back
-in search, and it shows up only where it belongs, on the Cleanup screen.
+in search, and it shows up only where it belongs, on the Cleanup screen. Each file there
+carries Show folder beside Restore, which opens the folder it came from without putting
+anything back.
 
 ![Taking back a copy puts it in the bin](docs/screenshots/undo-copy-to-bin-light.png)
 
@@ -36,6 +38,13 @@ again and the original was never touched.*
 *After "Moved big.bin to the bin", searching `big` answers "0 matches": the bin is the app's own
 folder, so the index, the list and the map leave it out, and Cleanup still lists the file with
 its Restore button.*
+
+![Showing where a binned file came from](docs/screenshots/cleanup-show-folder-light.png)
+
+*Every file in the bin has Show folder beside Restore. One click on `/tmp/demo17/keep/gone.bin`
+opens the folder view on `/tmp/demo17/keep` with the line "Went to /tmp/demo17/keep.", so you
+can see what is left next to it before deciding to put it back. Nothing is restored and the
+file stays in the bin.*
 
 ![Picking several search results](docs/screenshots/search-pick-several-light.png)
 
@@ -85,7 +94,7 @@ under the map, and the third press of the right arrow ringed the third of them.*
 | Accessible names | working: every tile, folder row and search result carries a name a screen reader can read; checked by printing them, not by a screen reader |
 | Suggestion engine | working, read-only, rolls up to a few lines |
 | Journal and bin | built and tested |
-| Cleanup screen | working: plan, confirm, move to the bin, restore, a refusal that says why in words, and Empty the bin - the one thing here that deletes for good - which shows how many items and how much space and asks for a second press; it always shows the bin for the folder the app was opened on, so a file deleted in a subfolder is there with its Restore button, and the card names that bin folder |
+| Cleanup screen | working: plan, confirm, move to the bin, restore, a refusal that says why in words, and Empty the bin - the one thing here that deletes for good - which shows how many items and how much space and asks for a second press; it always shows the bin for the folder the app was opened on, so a file deleted in a subfolder is there with its Restore button, and the card names that bin folder; each file in the bin carries Show folder beside Restore, which opens the folder it came from without putting anything back, and says so in words when that folder is gone |
 | Dark theme | not in the app yet; the dark screenshots below are the prototype |
 | Explorer integration, clipboard watching | not built, not planned for this version |
 
