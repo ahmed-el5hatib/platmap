@@ -9,11 +9,11 @@ the map, where the arrows and Enter reach them like any other tile.
 Windows is the target. The core is C# on .NET 8 and the interface is its own native
 window (Avalonia): no browser, no local server, no localhost address.
 
-**[Download the Windows installer](https://github.com/ahmed-el5hatib/platmap/releases/tag/v0.1.7)**:
-run `platmap-setup-0.1.7.exe`. It installs to Program Files, adds a Start menu
+**[Download the Windows installer](https://github.com/ahmed-el5hatib/platmap/releases/tag/v0.1.8)**:
+run `platmap-setup-0.1.8.exe`. It installs to Program Files, adds a Start menu
 shortcut, and uninstalls cleanly. There is also a folder zip and a single portable
 executable. It has not been launched on Windows yet, and neither has the installer.
-[What has run where](docs/RELEASE-0.1.7.md).
+[What has run where](docs/RELEASE-0.1.8.md).
 
 **Nothing here deletes a file.** Cleanup moves files into a bin inside the folder, every
 move is journalled before it happens, and Restore puts a file back where it came from. That bin
